@@ -1,5 +1,11 @@
 package com.emirgasic.forecastfm.core.navigation
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -53,7 +59,7 @@ fun MainScreen(
             startDestination = Routes.Home,
             modifier = Modifier.padding(paddingValues),
 
-            // Tab-to-tab default: instant
+            // Default for all tabs
             enterTransition = { tabEnter() },
             exitTransition = { tabExit() },
             popEnterTransition = { tabEnter() },
@@ -68,7 +74,14 @@ fun MainScreen(
                 )
             }
 
-            composable(Routes.Music) {
+            // 👇 Only Music slides horizontally
+            composable(
+                route = Routes.Music,
+                enterTransition = { horizontalSlideIn() },
+                exitTransition = { horizontalSlideExit() },
+                popEnterTransition = { horizontalSlidePopIn() },
+                popExitTransition = { horizontalSlidePopExit() }
+            ) {
                 MusicScreen(
                     mainNavController = mainNavController,
                     rootNavController = rootNavController,
@@ -128,7 +141,13 @@ fun MainScreen(
                 )
             }
 
-            composable(Routes.Feed) {
+            composable(
+                route = Routes.Feed,
+                enterTransition = { horizontalSlideIn() },
+                exitTransition = { horizontalSlideExit() },
+                popEnterTransition = { horizontalSlidePopIn() },
+                popExitTransition = { horizontalSlidePopExit() }
+            ) {
                 FeedScreen(
                     mainNavController = mainNavController,
                     rootNavController = rootNavController,

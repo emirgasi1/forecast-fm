@@ -83,7 +83,7 @@ fun SavedHubScreen(
 
             // Saved Playlists Card
             SavedOptionCard(
-                icon = R.drawable.music,
+                icon = R.drawable.ic_nav_music_solid,
                 title = "Saved Playlists",
                 description = "View all playlists you've saved",
                 onClick = {
@@ -93,7 +93,7 @@ fun SavedHubScreen(
 
             // Saved Styles Card
             SavedOptionCard(
-                icon = R.drawable.clothes,
+                icon = R.drawable.ic_nav_style_solid,
                 title = "Saved Styles",
                 description = "View all outfits you've saved",
                 onClick = {
@@ -103,7 +103,7 @@ fun SavedHubScreen(
 
 
             SavedOptionCard(
-                icon = R.drawable.mappin, // Or R.drawable.place, whatever your location icon is
+                icon = R.drawable.ic_nav_map_solid,
                 title = "Saved Places",
                 description = "View all venues you've saved",
                 onClick = {

@@ -31,15 +31,13 @@ fun BottomBarItemContent(
     val forecastColors = LocalForecastColors.current
 
     val iconColor by animateColorAsState(
-        targetValue = if (selected) forecastColors.title else forecastColors.muted,
+        targetValue = if (selected) forecastColors.accent else forecastColors.body.copy(alpha = 0.75f),
         animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
         label = "bottomBarIconColor"
     )
 
-    // Icon scale lags behind the circle's travel by ~100ms so it "pops"
-    // as the circle arrives rather than popping in place immediately.
     val iconScale by animateFloatAsState(
-        targetValue = if (selected) 1.14f else 1f,
+        targetValue = if (selected) 1.08f else 1f,
         animationSpec = tween(
             durationMillis = 180,
             delayMillis = 80,
@@ -66,7 +64,7 @@ fun BottomBarItemContent(
             contentDescription = item.label,
             tint = iconColor,
             modifier = Modifier
-                .size(28.dp)
+                .size(24.dp)
                 .graphicsLayer {
                     scaleX = iconScale
                     scaleY = iconScale

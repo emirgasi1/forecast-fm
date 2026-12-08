@@ -67,7 +67,7 @@ fun SettingsOptionCard(
             Spacer(modifier = Modifier.weight(1f))
 
             Icon(
-                painter = painterResource(R.drawable.arrow_right),
+                painter = painterResource(R.drawable.chevron_right),
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
                 tint = forecastColors.muted

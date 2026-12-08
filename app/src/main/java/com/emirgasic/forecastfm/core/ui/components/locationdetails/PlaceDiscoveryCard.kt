@@ -90,7 +90,7 @@ fun PlaceDiscoveryCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.music),
+                        painter = painterResource(R.drawable.ic_nav_music_solid),
                         contentDescription = null,
                         modifier = Modifier.size(24.dp),
                         tint = forecastColors.body
@@ -106,7 +106,7 @@ fun PlaceDiscoveryCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.clothes),
+                        painter = painterResource(R.drawable.ic_nav_style_solid),
                         contentDescription = null,
                         modifier = Modifier.size(24.dp),
                         tint = forecastColors.body
@@ -122,7 +122,7 @@ fun PlaceDiscoveryCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.mappin),
+                        painter = painterResource(R.drawable.ic_nav_map_solid),
                         contentDescription = null,
                         modifier = Modifier.size(24.dp),
                         tint = forecastColors.body

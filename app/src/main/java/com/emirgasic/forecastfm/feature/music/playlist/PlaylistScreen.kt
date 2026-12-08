@@ -210,7 +210,7 @@ fun PlaylistScreen(
                             weatherIcon = painterResource(weather?.icon ?: R.drawable.sun),
                             weather = weather?.condition ?: playlist.weather,
                             temperature = weather?.temperature ?: playlist.temperature,
-                            locationIcon = painterResource(R.drawable.mappin),
+                            locationIcon = painterResource(R.drawable.ic_nav_map_solid),
                             location = playlist.location,
                             isFavorite = isFavorite,
                             onFavoriteClick = {
@@ -264,19 +264,6 @@ fun PlaylistScreen(
 
                     item {
                         ExternalMusicLinkCard(
-                            icon = painterResource(R.drawable.music),
-                            title = "Open in Spotify",
-                            onClick = {
-                                playlist.spotifyUrl?.let { url ->
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                                    context.startActivity(intent)
-                                }
-                            }
-                        )
-                    }
-
-                    item {
-                        ExternalMusicLinkCard(
                             icon = painterResource(R.drawable.play),
                             title = "Open in YouTube",
                             onClick = {
@@ -303,7 +290,7 @@ fun PlaylistScreen(
                                 title = similarPlaylist.title,
                                 genre = similarPlaylist.genre,
                                 mood = similarPlaylist.mood,
-                                locationIcon = painterResource(R.drawable.mappin),
+                                locationIcon = painterResource(R.drawable.ic_nav_map_solid),
                                 location = similarPlaylist.location,
                                 onClick = {
                                     navController.navigate(

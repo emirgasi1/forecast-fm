@@ -8,13 +8,13 @@ enum class WeatherCondition(
     @DrawableRes val iconRes: Int
 ) {
     SUNNY("Sunny", R.drawable.sun),
-    PARTLY_CLOUDY("Partly Cloudy", R.drawable.sunny_cloudy),
-    CLOUDY("Cloudy", R.drawable.sunny_cloudy),
-    FOGGY("Foggy", R.drawable.sunny_cloudy),
-    DRIZZLE("Drizzle", R.drawable.heavy_rain),
-    RAIN("Rain", R.drawable.heavy_rain),
-    SNOW("Snow", R.drawable.heavy_rain),
-    THUNDERSTORM("Thunderstorm", R.drawable.heavy_rain),
+    PARTLY_CLOUDY("Partly Cloudy", R.drawable.cloud_sun),
+    CLOUDY("Cloudy", R.drawable.cloud_sun),
+    FOGGY("Foggy", R.drawable.cloud_fog),
+    DRIZZLE("Drizzle", R.drawable.cloud_sun_rain),
+    RAIN("Rain", R.drawable.cloud_rain_wind),
+    SNOW("Snow", R.drawable.snowflake),
+    THUNDERSTORM("Thunderstorm", R.drawable.cloud_rain_wind),
     UNKNOWN("Weather", R.drawable.sun);
 
     val bucket: Bucket

@@ -34,7 +34,7 @@ fun MusicHistoryEntryCard(
     location: String,
     time: String,
     modifier: Modifier = Modifier,
-    musicIcon: Painter = painterResource(R.drawable.music)
+    musicIcon: Painter = painterResource(R.drawable.ic_nav_music_solid)
 ) {
 
     val forecastColors = LocalForecastColors.current

@@ -5,6 +5,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -36,12 +39,10 @@ class MainActivity : ComponentActivity() {
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { _ ->
-    }
+    ) { _ -> }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        android.util.Log.d("ColdStart", "onCreate at ${android.os.SystemClock.elapsedRealtime()}")
         enableEdgeToEdge()
         tokenManager = TokenManager(this)
 
@@ -56,13 +57,8 @@ class MainActivity : ComponentActivity() {
                 if (selectedTheme == AppTheme.AUTO) ThemeManager.resolveTheme() else selectedTheme
             }
 
-            val colorScheme = remember(resolvedTheme) {
-                colorSchemeFor(resolvedTheme)
-            }
-
-            val forecastColors = remember(resolvedTheme) {
-                forecastColorsFor(resolvedTheme)
-            }
+            val colorScheme = remember(resolvedTheme) { colorSchemeFor(resolvedTheme) }
+            val forecastColors = remember(resolvedTheme) { forecastColorsFor(resolvedTheme) }
 
             ForecastfmTheme(
                 colorScheme = colorScheme,
@@ -79,7 +75,6 @@ fun ForecastFMApp(tokenManager: TokenManager) {
     var isLoggedIn by remember { mutableStateOf(false) }
     var hasCompletedOnboarding by remember { mutableStateOf(false) }
 
-
     var isLoading by remember { mutableStateOf(true) }
     var showApp by remember { mutableStateOf(false) }
 
@@ -87,9 +82,6 @@ fun ForecastFMApp(tokenManager: TokenManager) {
     val onboardingPrefs = remember { OnboardingPreferences(context) }
 
     LaunchedEffect(Unit) {
-        val startMs = android.os.SystemClock.elapsedRealtime()
-        android.util.Log.d("ColdStart", "LaunchedEffect start at $startMs")
-
         val minimumSplash = async { delay(2000) }
 
         isLoggedIn = tokenManager.isLoggedIn().first()
@@ -97,15 +89,8 @@ fun ForecastFMApp(tokenManager: TokenManager) {
 
         minimumSplash.await()
 
-
-        val stage2Ms = android.os.SystemClock.elapsedRealtime()
-        android.util.Log.d("ColdStart", "showApp = true at $stage2Ms (took ${stage2Ms - startMs}ms)")
         showApp = true
-
         withFrameNanos { }
-
-        val endMs = android.os.SystemClock.elapsedRealtime()
-        android.util.Log.d("ColdStart", "isLoading = false at $endMs (took ${endMs - startMs}ms)")
         isLoading = false
     }
 
@@ -123,7 +108,10 @@ fun ForecastFMApp(tokenManager: TokenManager) {
             )
         }
 
-        if (isLoading) {
+        AnimatedVisibility(
+            visible = isLoading,
+            exit = fadeOut(animationSpec = tween(durationMillis = 600))
+        ) {
             SplashScreen()
         }
     }

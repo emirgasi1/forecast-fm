@@ -155,9 +155,9 @@ class FeedRepository(
     private fun getWeatherIcon(condition: String): Int {
         return when (condition.lowercase()) {
             "sunny", "clear" -> R.drawable.sun
-            "clouds", "cloudy", "partly cloudy" -> R.drawable.sunny_cloudy
-            "rain", "drizzle", "heavy rain" -> R.drawable.heavy_rain
-            "snow" -> R.drawable.snow
+            "clouds", "cloudy", "partly cloudy" -> R.drawable.cloud_sun
+            "rain", "drizzle", "heavy rain" -> R.drawable.cloud_rain_wind
+            "snow" -> R.drawable.snowflake
             else -> R.drawable.sun
         }
     }

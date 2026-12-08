@@ -76,7 +76,7 @@ fun CommentCard(
                         .size(42.dp)
                         .clip(CircleShape),
                     contentScale = ContentScale.Crop,
-                    error = painterResource(R.drawable.profile_picture)
+                    error = painterResource(R.drawable.ic_nav_profile_solid)
                 )
 
                 Spacer(Modifier.width(12.dp))
@@ -111,9 +111,9 @@ fun CommentCard(
 
                 Icon(
                     painter = if (isLiked) {
-                        painterResource(R.drawable.heart_filled)
+                        painterResource(R.drawable.ic_nav_feed_solid)
                     } else {
-                        painterResource(R.drawable.heart)
+                        painterResource(R.drawable.ic_nav_feed_outline)
                     },
                     contentDescription = if (isLiked) "Unlike" else "Like",
                     modifier = Modifier.size(18.dp),

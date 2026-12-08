@@ -143,15 +143,15 @@ fun FeedPostCard(
                             .size(40.dp)
                             .clip(CircleShape),
                         contentScale = ContentScale.Crop,
-                        error = painterResource(R.drawable.profile_picture)
+                        error = painterResource(R.drawable.ic_nav_profile_solid)
                     )
                 }
 
                 ActionIcon(
                     painter = if (isLiked) {
-                        painterResource(R.drawable.heart_filled)
+                        painterResource(R.drawable.ic_nav_feed_solid)
                     } else {
-                        painterResource(R.drawable.heart)
+                        painterResource(R.drawable.ic_nav_feed_outline)
                     },
                     tint = if (isLiked) forecastColors.error else Color.White,
                     count = likes,
@@ -160,14 +160,14 @@ fun FeedPostCard(
                 )
 
                 ActionIcon(
-                    painter = painterResource(R.drawable.comment),
+                    painter = painterResource(R.drawable.message_square_text),
                     tint = Color.White,
                     count = comments,
                     onClick = onCommentClick
                 )
 
                 ActionIcon(
-                    painter = if (isSaved) painterResource(R.drawable.bookmark_filled) else painterResource(R.drawable.bookmark),
+                    painter = if (isSaved) painterResource(R.drawable.bookmark_check) else painterResource(R.drawable.bookmark),
                     tint = if (isSaved) forecastColors.accent else Color.White,
                     count = null,
                     onClick = onSaveClick,

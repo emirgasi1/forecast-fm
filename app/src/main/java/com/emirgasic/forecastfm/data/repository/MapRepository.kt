@@ -27,7 +27,7 @@ class MapRepository {
                 longitude = 18.3006,
                 temperature = "21°C",
                 weather = "Cloudy",
-                weatherIcon = R.drawable.sunny_cloudy,
+                weatherIcon = R.drawable.cloud_rain_wind,
                 music = "Relaxing Afternoon",
                 outfit = "Hoodie + Sneakers"
             )

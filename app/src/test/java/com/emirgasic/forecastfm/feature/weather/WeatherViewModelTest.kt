@@ -2,7 +2,7 @@ package com.emirgasic.forecastfm.feature.weather
 
 import com.emirgasic.forecastfm.data.model.Forecast
 import com.emirgasic.forecastfm.data.model.Weather
-import com.emirgasic.forecastfm.data.repository.WeatherData
+import com.emirgasic.forecastfm.data.model.WeatherData
 import com.emirgasic.forecastfm.data.repository.WeatherRepository
 import io.mockk.coEvery
 import io.mockk.coVerify

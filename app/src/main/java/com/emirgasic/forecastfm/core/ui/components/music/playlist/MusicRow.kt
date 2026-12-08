@@ -80,7 +80,7 @@ fun MusicRow(
             ) {
                 if (image.isNullOrBlank()) {
                     Icon(
-                        painter = painterResource(R.drawable.album_disc),
+                        painter = painterResource(R.drawable.disc_album),
                         contentDescription = null,
                         modifier = Modifier.size(26.dp),
                         tint = forecastColors.muted

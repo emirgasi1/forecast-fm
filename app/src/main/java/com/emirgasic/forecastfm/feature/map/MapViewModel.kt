@@ -71,21 +71,35 @@ class MapViewModel(
         locationRepository.getLocalLocations()
             .onEach { locations ->
                 _locations.value = locations
+                // Only set a fallback location if none is selected yet and no user location is known
                 if (_selectedLocation.value == null) {
                     _selectedLocation.value = locations.firstOrNull()
                 }
             }
             .launchIn(viewModelScope)
     }
+
     private fun observeLocalPlaces() {
         placeRepository.getLocalPlaces()
             .onEach { places ->
                 _allPlaces.value = places
-                if (_selectedPlace.value == null) {
-                    _selectedPlace.value = places.firstOrNull()
-                }
+                // Do not auto-select a place here so the map camera isn't pulled away from user location
             }
             .launchIn(viewModelScope)
+    }
+
+    // Match the user's live GPS coordinates to the closest location in the list
+    fun selectNearestLocation(latitude: Double, longitude: Double) {
+        val currentLocations = _locations.value
+        if (currentLocations.isEmpty()) return
+        val nearest = currentLocations.minByOrNull { loc ->
+            val dLat = loc.latitude - latitude
+            val dLon = loc.longitude - longitude
+            dLat * dLat + dLon * dLon
+        }
+        if (nearest != null) {
+            _selectedLocation.value = nearest
+        }
     }
 
 
@@ -159,7 +173,6 @@ class MapViewModel(
                 val sorted = PlaceRanker.rankByPreferences(allPlaces, prefs)
 
                 _allPlaces.value = sorted
-                _selectedPlace.value = sorted.firstOrNull()
             } catch (e: Exception) {
                 Log.e("MapDebug", "loadAllPlaces failed", e)
             }

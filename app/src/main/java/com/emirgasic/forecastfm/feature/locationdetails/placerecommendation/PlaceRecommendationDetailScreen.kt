@@ -137,7 +137,7 @@ fun PlaceRecommendationDetailScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            painter = painterResource(R.drawable.mappin),
+                            painter = painterResource(R.drawable.ic_nav_map_solid),
                             contentDescription = "Location",
                             modifier = Modifier.size(20.dp),
                             tint = forecastColors.muted

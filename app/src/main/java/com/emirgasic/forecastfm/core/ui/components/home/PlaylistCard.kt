@@ -87,7 +87,7 @@ fun PlaylistCard(
         Spacer(modifier = Modifier.width(10.dp))
 
         Icon(
-            painter = painterResource(R.drawable.heart),
+            painter = painterResource(R.drawable.ic_nav_feed_outline),
             contentDescription = "Likes",
             modifier = Modifier.size(20.dp),
             tint = forecastColors.muted

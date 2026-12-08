@@ -35,7 +35,7 @@ fun SearchField(
         },
         leadingIcon = {
             Icon(
-                painter = painterResource(R.drawable.magnify),
+                painter = painterResource(R.drawable.search),
                 contentDescription = "Search",
                 modifier = Modifier.size(20.dp),
                 tint = LocalForecastColors.current.muted

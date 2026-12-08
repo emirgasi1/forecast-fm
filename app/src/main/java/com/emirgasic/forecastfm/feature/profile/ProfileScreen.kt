@@ -11,12 +11,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
@@ -45,6 +44,7 @@ import com.emirgasic.forecastfm.core.ui.components.profile.FavoritePlaylistCard
 import com.emirgasic.forecastfm.core.ui.components.profile.ProfileHeader
 import com.emirgasic.forecastfm.core.ui.components.profile.ProfilePostCard
 import com.emirgasic.forecastfm.core.ui.components.profile.ProfileStatsCard
+import com.emirgasic.forecastfm.core.ui.modifiers.staggeredFallIn
 import com.emirgasic.forecastfm.data.repository.ProfileRepository
 import com.emirgasic.forecastfm.di.ServiceLocator
 import com.emirgasic.forecastfm.network.profile.ProfileApi
@@ -131,8 +131,7 @@ fun ProfileScreen(
                 val profileData = state.profile
 
                 LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize(),
+                    modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     contentPadding = PaddingValues(bottom = 24.dp)
@@ -140,7 +139,9 @@ fun ProfileScreen(
 
                     item {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .staggeredFallIn(index = 0),
                             horizontalArrangement = Arrangement.Start,
                             verticalAlignment = Alignment.Top
                         ) {
@@ -159,7 +160,7 @@ fun ProfileScreen(
                                 }
                             ) {
                                 Image(
-                                    painter = painterResource(R.drawable.cogwheel),
+                                    painter = painterResource(R.drawable.settings),
                                     contentDescription = "Settings",
                                     modifier = Modifier.size(24.dp)
                                 )
@@ -168,75 +169,90 @@ fun ProfileScreen(
                     }
 
                     item {
-                        ProfileHeader(
-                            image = profileData.profileImage,
-                            username = profileData.username,
-                            bio = profileData.bio
-                        )
+                        Box(modifier = Modifier.staggeredFallIn(index = 1)) {
+                            ProfileHeader(
+                                image = profileData.profileImage,
+                                username = profileData.username,
+                                bio = profileData.bio
+                            )
+                        }
                     }
 
                     item {
-                        ProfileStatsCard(
-                            likes = profileData.likes.toString(),
-                            saved = profileData.saved.toString(),
-                            posts = profileData.posts.toString()
-                        )
+                        Box(modifier = Modifier.staggeredFallIn(index = 2)) {
+                            ProfileStatsCard(
+                                likes = profileData.likes.toString(),
+                                saved = profileData.saved.toString(),
+                                posts = profileData.posts.toString()
+                            )
+                        }
                     }
 
                     item {
-                        SectionTitle(title = "Favorite Playlist")
+                        Box(modifier = Modifier.staggeredFallIn(index = 3)) {
+                            SectionTitle(title = "Favorite Playlist")
+                        }
                     }
 
-                    items(profileData.favoritePlaylists) { playlist ->
-                        FavoritePlaylistCard(
-                            icon = painterResource(R.drawable.music),
-                            playlist = playlist
-                        )
+                    itemsIndexed(profileData.favoritePlaylists) { index, playlist ->
+                        Box(modifier = Modifier.staggeredFallIn(index = 4 + index)) {
+                            FavoritePlaylistCard(
+                                icon = painterResource(R.drawable.ic_nav_music_solid),
+                                playlist = playlist
+                            )
+                        }
                     }
 
                     item {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-
-                            SectionTitle(title = "Posts")
-
-                            Spacer(modifier = Modifier.width(4.dp))
-
-                            IconButton(
-                                onClick = {
-                                    mainNavController.navigate(Routes.NewPost)
-                                }
+                        val nextIndex = 4 + profileData.favoritePlaylists.size
+                        Box(modifier = Modifier.staggeredFallIn(index = nextIndex)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Add,
-                                    contentDescription = "Add Photo",
-                                    tint = forecastColors.primary
-                                )
+
+                                SectionTitle(title = "Posts")
+
+                                Spacer(modifier = Modifier.width(4.dp))
+
+                                IconButton(
+                                    onClick = {
+                                        mainNavController.navigate(Routes.NewPost)
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Add,
+                                        contentDescription = "Add Photo",
+                                        tint = forecastColors.primary
+                                    )
+                                }
                             }
                         }
                     }
 
-                    items(profileData.profilePosts.chunked(2)) { rowPosts ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
+                    itemsIndexed(profileData.profilePosts.take(6).chunked(2)) { rowIndex, rowPosts ->
+                        val nextIndex = 5 + profileData.favoritePlaylists.size + rowIndex
 
-                            rowPosts.forEach { post ->
-                                ProfilePostCard(
-                                    modifier = Modifier.weight(1f),
-                                    title = post.caption,
-                                    imageUrl = post.imageUrl,
-                                    onClick = {
-                                        rootNavController.navigate(Routes.postDetailRoute(post.id))
-                                    }
-                                )
-                            }
+                        Box(modifier = Modifier.staggeredFallIn(index = nextIndex)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                            ) {
 
-                            if (rowPosts.size == 1) {
-                                Spacer(modifier = Modifier.weight(1f))
+                                rowPosts.forEach { post ->
+                                    ProfilePostCard(
+                                        modifier = Modifier.weight(1f),
+                                        title = post.caption,
+                                        imageUrl = post.imageUrl,
+                                        onClick = {
+                                            rootNavController.navigate(Routes.postDetailRoute(post.id))
+                                        }
+                                    )
+                                }
+
+                                if (rowPosts.size == 1) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
                             }
                         }
                     }

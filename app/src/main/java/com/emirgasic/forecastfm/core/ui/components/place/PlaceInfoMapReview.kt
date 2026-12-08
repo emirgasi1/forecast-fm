@@ -20,10 +20,10 @@ import com.emirgasic.forecastfm.core.theme.AppTheme
 import com.emirgasic.forecastfm.core.theme.ThemeManager
 import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
 import org.maplibre.compose.camera.CameraPosition
-import org.maplibre.compose.camera.rememberCameraState
 import org.maplibre.compose.expressions.dsl.const
 import org.maplibre.compose.layers.CircleLayer
 import org.maplibre.compose.map.MaplibreMap
+import org.maplibre.compose.map.rememberMapState
 import org.maplibre.compose.sources.GeoJsonData
 import org.maplibre.compose.sources.rememberGeoJsonSource
 import org.maplibre.compose.style.BaseStyle
@@ -65,12 +65,44 @@ fun PlaceInfoMapPreview(
             .use { it.readText() }
     }
 
-    val cameraState = rememberCameraState(
-        firstPosition = CameraPosition(
-            target = Position(latitude = latitude, longitude = longitude),
+    // 1. NEW: Use rememberMapState and move layers inside
+    val mapState = rememberMapState(
+        baseStyle = BaseStyle.Json(styleJson),
+        initialCameraPosition = CameraPosition(
+            center = Position(latitude = latitude, longitude = longitude),
             zoom = 15.0
         )
-    )
+    ) {
+        val markerJson = """
+            {
+                "type": "FeatureCollection",
+                "features": [
+                    {
+                        "type": "Feature",
+                        "geometry": {
+                            "type": "Point",
+                            "coordinates": [$longitude, $latitude]
+                        },
+                        "properties": {}
+                    }
+                ]
+            }
+        """.trimIndent()
+
+        val source = rememberGeoJsonSource(
+            data = GeoJsonData.JsonString(markerJson)
+        )
+
+        CircleLayer(
+            id = "place-preview-marker",
+            source = source,
+            radius = const(12.dp),
+            color = const(markerColor),
+            strokeWidth = const(3.dp),
+            strokeColor = const(Color.White),
+            strokeOpacity = const(1f)
+        )
+    }
 
     Box(
         modifier = modifier
@@ -81,38 +113,7 @@ fun PlaceInfoMapPreview(
     ) {
         MaplibreMap(
             modifier = Modifier.fillMaxSize(),
-            cameraState = cameraState,
-            baseStyle = BaseStyle.Json(styleJson)
-        ) {
-            val markerJson = """
-                {
-                    "type": "FeatureCollection",
-                    "features": [
-                        {
-                            "type": "Feature",
-                            "geometry": {
-                                "type": "Point",
-                                "coordinates": [$longitude, $latitude]
-                            },
-                            "properties": {}
-                        }
-                    ]
-                }
-            """.trimIndent()
-
-            val source = rememberGeoJsonSource(
-                data = GeoJsonData.JsonString(markerJson)
-            )
-
-            CircleLayer(
-                id = "place-preview-marker",
-                source = source,
-                radius = const(12.dp),
-                color = const(markerColor),
-                strokeWidth = const(3.dp),
-                strokeColor = const(Color.White),
-                strokeOpacity = const(1f)
-            )
-        }
+            state = mapState
+        )
     }
 }

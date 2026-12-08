@@ -1,6 +1,8 @@
 package com.emirgasic.forecastfm.data.recommender
 
 import com.emirgasic.forecastfm.data.model.Playlist
+import com.emirgasic.forecastfm.data.model.TimeOfDay
+import com.emirgasic.forecastfm.data.model.WeatherCondition
 
 object RecommendationScorer {
 
@@ -8,6 +10,8 @@ object RecommendationScorer {
     private const val SCORE_MOOD_MATCH = 6
     private const val SCORE_WEATHER_PREF_MATCH = 8
     private const val SCORE_WEATHER_PLAYLIST_MATCH = 4
+    private const val SCORE_TIME_OF_DAY_MATCH = 7
+    private const val SCORE_WEATHER_BUCKET_PARTIAL = 2
     private const val LIKES_SCORE_DIVISOR = 20
 
     fun scorePlaylist(
@@ -15,7 +19,8 @@ object RecommendationScorer {
         userGenres: Set<String>,
         userMoods: Set<String>,
         userWeather: Set<String>,
-        currentWeather: String
+        currentWeather: String,
+        currentTimeOfDay: TimeOfDay = TimeOfDay.current()
     ): Int {
         var score = 0
 
@@ -31,6 +36,17 @@ object RecommendationScorer {
             score += SCORE_WEATHER_PREF_MATCH
         } else if (playlist.weather.equals(currentWeather, ignoreCase = true)) {
             score += SCORE_WEATHER_PLAYLIST_MATCH
+        } else {
+            val playlistBucket = WeatherCondition.from(playlist.weather).bucket
+            val currentBucket = WeatherCondition.from(currentWeather).bucket
+            if (playlistBucket == currentBucket && currentBucket != WeatherCondition.Bucket.ALL) {
+                score += SCORE_WEATHER_BUCKET_PARTIAL
+            }
+        }
+
+        val playlistTimes = playlist.bestFor.mapNotNull { TimeOfDay.from(it) }
+        if (currentTimeOfDay in playlistTimes) {
+            score += SCORE_TIME_OF_DAY_MATCH
         }
 
         score += playlist.likes / LIKES_SCORE_DIVISOR
@@ -44,18 +60,75 @@ object RecommendationScorer {
         userMoods: Set<String>,
         userWeather: Set<String>,
         currentWeather: String,
-        take: Int
+        take: Int,
+        currentTimeOfDay: TimeOfDay = TimeOfDay.current()
     ): List<Playlist> {
         if (allPlaylists.isEmpty()) return emptyList()
 
         return allPlaylists
-            .map { it to scorePlaylist(it, userGenres, userMoods, userWeather, currentWeather) }
+            .map { it to scorePlaylist(it, userGenres, userMoods, userWeather, currentWeather, currentTimeOfDay) }
             .sortedWith(
                 compareByDescending<Pair<Playlist, Int>> { it.second }
                     .thenByDescending { it.first.likes }
             )
             .take(take)
             .map { it.first }
+    }
+
+    fun rankSimilarPlaylists(
+        currentPlaylist: Playlist,
+        allPlaylists: List<Playlist>,
+        take: Int = 3,
+        injectDiscovery: Boolean = true,
+        currentTimeOfDay: TimeOfDay = TimeOfDay.current()
+    ): List<Playlist> {
+        val candidates = allPlaylists.filter { it.id != currentPlaylist.id }
+        if (candidates.isEmpty()) return emptyList()
+
+        val currentWeather = WeatherCondition.from(currentPlaylist.weather)
+
+        val scored = candidates.map { playlist ->
+            var score = 0.0
+
+            val playlistTimes = playlist.bestFor.mapNotNull { TimeOfDay.from(it) }
+            if (currentTimeOfDay in playlistTimes) score += 3.0
+
+            val bestForWeathers = playlist.bestFor
+                .map { it.lowercase() }
+                .mapNotNull { WeatherCondition.from(it) }
+                .filter { it != WeatherCondition.UNKNOWN }
+            if (currentWeather in bestForWeathers) {
+                score += 2.5
+            } else if (playlist.weather.equals(currentPlaylist.weather, ignoreCase = true)) {
+                score += 2.0
+            } else if (WeatherCondition.from(playlist.weather).bucket == currentWeather.bucket &&
+                currentWeather.bucket != WeatherCondition.Bucket.ALL
+            ) {
+                score += 1.0
+            }
+
+            val playlistMoodLower = playlist.mood.lowercase()
+            if (playlist.bestFor.any { it.equals(playlistMoodLower, ignoreCase = true) }) {
+                score += 1.5
+            }
+            if (playlist.mood.equals(currentPlaylist.mood, ignoreCase = true)) {
+                score += 1.0
+            }
+
+            if (playlist.genre.equals(currentPlaylist.genre, ignoreCase = true)) score += 0.75
+            if (playlist.location.equals(currentPlaylist.location, ignoreCase = true)) score += 0.5
+
+            playlist to score
+        }.sortedByDescending { it.second }.map { it.first }
+
+        return if (injectDiscovery && scored.size > take) {
+            val top = scored.take(take - 1)
+            val discoveryPool = scored.drop(take - 1).take(8)
+            val discovery = discoveryPool.shuffled().firstOrNull()
+            top + listOfNotNull(discovery)
+        } else {
+            scored.take(take)
+        }
     }
 
     fun genreMatches(userPick: String, dbGenre: String): Boolean {
@@ -109,7 +182,6 @@ object RecommendationScorer {
             else -> false
         }
     }
-
 
     fun weatherCategoryMatches(
         currentCondition: String,

@@ -66,9 +66,9 @@ fun PasswordField(
                 Icon(
                     painter = painterResource(
                         id = if (passwordVisible)
-                            R.drawable.visibilityon
+                            R.drawable.eye
                         else
-                            R.drawable.visibilityoff
+                            R.drawable.eye_off
                     ),
                     contentDescription = "Toggle password visibility",
                     modifier = Modifier.size(24.dp),

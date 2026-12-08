@@ -95,8 +95,8 @@ class MusicHistoryRepository(
     private fun conditionToIcon(weather: String): Int {
         return when (weather.lowercase()) {
             "sunny", "clear" -> R.drawable.sun
-            "partly cloudy", "cloudy", "overcast" -> R.drawable.sunny_cloudy
-            "rain", "drizzle", "light rain", "heavy rain" -> R.drawable.heavy_rain
+            "partly cloudy", "cloudy", "overcast" -> R.drawable.cloud_sun
+            "rain", "drizzle", "light rain", "heavy rain" -> R.drawable.cloud_rain_wind
             else -> R.drawable.sun
         }
     }

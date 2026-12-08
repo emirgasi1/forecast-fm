@@ -1,20 +1,27 @@
 package com.emirgasic.forecastfm.core.ui.components.map
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -23,22 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.ui.unit.dp
-import com.emirgasic.forecastfm.core.ui.components.map.MapBottomSheetTabs
-import com.emirgasic.forecastfm.core.ui.components.map.MapTab
-import com.emirgasic.forecastfm.core.ui.components.map.tabs.LayersTabContent
-import com.emirgasic.forecastfm.core.ui.components.map.tabs.LegendTabContent
-import com.emirgasic.forecastfm.core.ui.components.map.tabs.SearchTabContent
 
 @Composable
 fun MapBottomSheet(
@@ -46,61 +39,68 @@ fun MapBottomSheet(
     modifier: Modifier = Modifier
 ) {
     val configuration = LocalConfiguration.current
-    val screenHeight = configuration.screenHeightDp.dp
-    val expandedHeight = screenHeight * 0.55f
-    val collapsedHeight = 100.dp
+    val density = LocalDensity.current
 
-    var dragOffset by remember { mutableFloatStateOf(0f) }
+    val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val handleHeight = 40.dp
+    val collapsedHeight = handleHeight + navBarBottomPadding
+    val expandedHeight = (configuration.screenHeightDp.dp * 0.55f) + navBarBottomPadding
+
     var isExpanded by remember { mutableStateOf(false) }
-    var selectedTab by remember { mutableStateOf(MapTab.Search) }
-    var searchQuery by remember { mutableStateOf("") }
-    var enabledLayers by remember { mutableStateOf(setOf("Venues", "Places")) }
+    var dragDeltaDp by remember { mutableStateOf(0.dp) }
 
-    val maxDrag = (expandedHeight - collapsedHeight).value
-    val baseOffset = if (isExpanded) 0f else maxDrag
+    val targetHeight = remember(isExpanded, dragDeltaDp, expandedHeight, collapsedHeight) {
+        val base = if (isExpanded) expandedHeight else collapsedHeight
+        (base - dragDeltaDp).coerceIn(collapsedHeight, expandedHeight)
+    }
 
-    val animatedOffset by animateFloatAsState(
-        targetValue = (baseOffset + dragOffset).coerceIn(0f, maxDrag),
-        animationSpec = tween(durationMillis = 200),
-        label = "sheetOffset"
+    val animatedHeight by animateDpAsState(
+        targetValue = targetHeight,
+        animationSpec = tween(durationMillis = 220),
+        label = "sheetHeight"
     )
-
-    val currentHeight = expandedHeight
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(currentHeight)
-            .then(
-                if (isExpanded) Modifier else Modifier.padding(bottom = 48.dp)
-            )
-            .offset(y = animatedOffset.dp)
+            .height(animatedHeight)
             .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
             .background(MaterialTheme.colorScheme.surface)
+            .navigationBarsPadding()
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxSize()
         ) {
+            // Clickable + draggable top handle bar (only visible part when collapsed)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(40.dp)
-                    .pointerInput(Unit) {
+                    .height(handleHeight)
+                    .clickable { isExpanded = !isExpanded }
+                    .pointerInput(expandedHeight, collapsedHeight) {
+                        val maxRangePx = with(density) { (expandedHeight - collapsedHeight).toPx() }
+                        var totalDragPx = 0f
+
                         detectVerticalDragGestures(
+                            onDragStart = { totalDragPx = 0f },
                             onDragEnd = {
-                                if (dragOffset > maxDrag * 0.3f) {
-                                    isExpanded = false
-                                } else if (dragOffset < -maxDrag * 0.3f) {
-                                    isExpanded = true
+                                val threshold = maxRangePx * 0.2f
+                                isExpanded = if (isExpanded) {
+                                    totalDragPx < threshold
+                                } else {
+                                    totalDragPx < -threshold
                                 }
-                                dragOffset = 0f
+                                totalDragPx = 0f
+                                dragDeltaDp = 0.dp
                             },
                             onDragCancel = {
-                                dragOffset = 0f
+                                totalDragPx = 0f
+                                dragDeltaDp = 0.dp
                             },
-                            onVerticalDrag = { _, dragAmount ->
-                                dragOffset += dragAmount
-                                dragOffset = dragOffset.coerceIn(-maxDrag, maxDrag)
+                            onVerticalDrag = { change, dragAmount ->
+                                change.consume()
+                                totalDragPx += dragAmount
+                                dragDeltaDp = with(density) { totalDragPx.toDp() }
                             }
                         )
                     },
@@ -115,12 +115,18 @@ fun MapBottomSheet(
                 )
             }
 
-            Box(
+            // Hidden until expanded
+            AnimatedVisibility(
+                visible = animatedHeight > collapsedHeight + 16.dp,
+                enter = fadeIn(tween(150)),
+                exit = fadeOut(tween(100)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
             ) {
-                content()
+                Box(modifier = Modifier.fillMaxSize()) {
+                    content()
+                }
             }
         }
     }

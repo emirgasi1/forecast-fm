@@ -4,8 +4,9 @@ import com.emirgasic.forecastfm.R
 import com.emirgasic.forecastfm.data.local.datastore.WeatherCacheManager
 import com.emirgasic.forecastfm.data.model.Forecast
 import com.emirgasic.forecastfm.data.model.Weather
-import com.emirgasic.forecastfm.data.model.WeatherData // 👈 Import it from model now
+import com.emirgasic.forecastfm.data.model.WeatherData
 import com.emirgasic.forecastfm.network.weather.WeatherApi
+import kotlin.math.roundToInt
 
 class WeatherRepository(
     private val weatherApi: WeatherApi = WeatherApi(),
@@ -15,18 +16,17 @@ class WeatherRepository(
     suspend fun getWeather(
         location: String,
         latitude: Double,
-        longitude: Double
+        longitude: Double,
+        forceRefresh: Boolean = false
     ): WeatherData {
 
-        // 1. Try to get from DataStore
-        if (cacheManager != null) {
+        if (!forceRefresh && cacheManager != null) {
             val cachedData = cacheManager.getCachedWeatherData()
             if (cachedData != null) {
                 return cachedData
             }
         }
 
-        // 2. Fetch from OpenWeather API
         return try {
             val response = weatherApi.getWeather(
                 location = location,
@@ -54,7 +54,7 @@ class WeatherRepository(
                 )
             }
 
-            val daily = response.daily.map { forecast ->
+            val daily = response.daily.take(5).map { forecast ->
                 Forecast(
                     time = forecast.time,
                     icon = conditionToIcon(forecast.condition),
@@ -64,31 +64,34 @@ class WeatherRepository(
 
             val data = WeatherData(weather = weather, hourly = hourly, daily = daily)
 
-            // 3. Save to DataStore
-            if (cacheManager != null) {
-                cacheManager.saveWeatherData(data)
-            }
+            cacheManager?.saveWeatherData(data)
 
             data
 
         } catch (e: Exception) {
-            // 4. Offline fallback
-            if (cacheManager != null) {
-                val fallback = cacheManager.getLastKnownWeatherData()
-                if (fallback != null) {
-                    return fallback
-                }
+            val fallback = cacheManager?.getLastKnownWeatherData()
+            if (fallback != null) {
+                return fallback
             }
             throw Exception("No internet and no cached weather available")
         }
     }
 
     private fun conditionToIcon(condition: String): Int {
-        return when (condition.lowercase()) {
-            "sunny", "clear" -> R.drawable.sun
-            "partly cloudy", "cloudy", "overcast" -> R.drawable.sunny_cloudy
-            "rain", "drizzle", "light rain", "heavy rain" -> R.drawable.heavy_rain
-            else -> R.drawable.sun
+        val normalized = condition.trim().lowercase()
+        return when {
+            normalized.contains("thunder") || normalized.contains("storm") ->
+                R.drawable.cloud_rain_wind
+            normalized.contains("drizzle") || normalized.contains("rain") || normalized.contains("shower") ->
+                R.drawable.cloud_rain_wind
+            normalized.contains("partly") ->
+                R.drawable.cloud_sun_rain
+            normalized.contains("cloud") || normalized.contains("overcast") || normalized.contains("mist") || normalized.contains("fog") ->
+                R.drawable.cloud_sun
+            normalized.contains("sun") || normalized.contains("clear") ->
+                R.drawable.sun
+            else ->
+                R.drawable.cloud_sun
         }
     }
 }

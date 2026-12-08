@@ -6,6 +6,8 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.Composable
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -51,10 +53,24 @@ fun NavGraph(
     NavHost(
         navController = navController,
         startDestination = startDestination,
-        enterTransition = { drillDownEnter() },
-        exitTransition = { drillDownExit() },
-        popEnterTransition = { drillDownPopEnter() },
-        popExitTransition = { drillDownPopExit() }
+        enterTransition = {
+            slideInVertically(
+                initialOffsetY = { -it / 4 },
+                animationSpec = tween(400)
+            ) + fadeIn(animationSpec = tween(400))
+        },
+        exitTransition = {
+            fadeOut(animationSpec = tween(300))
+        },
+        popEnterTransition = {
+            fadeIn(animationSpec = tween(300))
+        },
+        popExitTransition = {
+            slideOutVertically(
+                targetOffsetY = { it / 4 },
+                animationSpec = tween(400)
+            ) + fadeOut(animationSpec = tween(400))
+        }
     ) {
 
         composable(Routes.Login) {
@@ -86,13 +102,6 @@ fun NavGraph(
             ForgotPasswordScreen(navController = navController)
         }
 
-        composable(Routes.Main) {
-            MainScreen(
-                rootNavController = navController,
-                tokenManager = tokenManager
-            )
-        }
-
         composable(Routes.Settings) {
             SettingsScreen(
                 navController = navController,
@@ -104,11 +113,8 @@ fun NavGraph(
             SavedPlacesScreen(navController = navController)
         }
 
-
         composable(Routes.SavedHub) {
-            SavedHubScreen(
-                navController = navController
-            )
+            SavedHubScreen(navController = navController)
         }
 
         composable(Routes.SavedPosts) {
@@ -216,19 +222,14 @@ fun NavGraph(
             )
         }
 
-
         composable(Routes.Weather) {
-            WeatherScreen(
-                navController = navController
-            )
+            WeatherScreen(navController = navController)
         }
 
         composable(
             route = Routes.Comments,
             arguments = listOf(
-                navArgument("postId") {
-                    type = NavType.StringType
-                }
+                navArgument("postId") { type = NavType.StringType }
             )
         ) { backStackEntry ->
             val postId = backStackEntry.arguments?.getString("postId")?.let { Uri.decode(it) }
@@ -247,9 +248,11 @@ fun NavGraph(
                 tokenManager = tokenManager
             )
         }
+
         composable(Routes.FullMap) {
             FullMapScreen(navController = navController)
         }
+
         composable(
             route = Routes.PostDetail,
             arguments = listOf(
@@ -262,13 +265,8 @@ fun NavGraph(
                 postId = postId
             )
         }
-        composable(
-            route = Routes.Main,
-            enterTransition = { fadeIn(tween(300)) },
-            exitTransition = { fadeOut(tween(200)) },
-            popEnterTransition = { EnterTransition.None },
-            popExitTransition = { ExitTransition.None }
-        ) {
+
+        composable(Routes.Main) {
             MainScreen(
                 rootNavController = navController,
                 tokenManager = tokenManager

@@ -9,8 +9,7 @@ import org.maplibre.compose.expressions.dsl.*
 import org.maplibre.compose.layers.CircleLayer
 import org.maplibre.compose.sources.GeoJsonData
 import org.maplibre.compose.sources.rememberGeoJsonSource
-import org.maplibre.compose.util.ClickResult
-
+import org.maplibre.compose.interaction.ClickResult
 @Composable
 fun MarkersLayer(
     jsonString: String,

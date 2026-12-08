@@ -132,9 +132,9 @@ fun OutfitCard(
                     ) {
                         Icon(
                             painter = if (isSaved) {
-                                painterResource(R.drawable.heart_filled)
+                                painterResource(R.drawable.ic_nav_feed_solid)
                             } else {
-                                painterResource(R.drawable.heart)
+                                painterResource(R.drawable.ic_nav_feed_outline)
                             },
                             contentDescription = if (isSaved) "Unsave" else "Save",
                             modifier = Modifier.size(18.dp),

@@ -5,6 +5,7 @@ import com.emirgasic.forecastfm.data.model.Outfit
 import com.emirgasic.forecastfm.data.repository.OutfitRepository
 import com.emirgasic.forecastfm.data.repository.SavedOutfitRepository
 import com.emirgasic.forecastfm.network.outfit.OutfitResponse
+import com.emirgasic.forecastfm.data.local.datastore.WeatherCacheManager
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -45,7 +46,9 @@ class StyleViewModelTest {
         viewModel = StyleViewModel(
             tokenManager = tokenManager,
             outfitRepository = outfitRepository,
-            savedOutfitRepository = savedOutfitRepository
+            savedOutfitRepository = savedOutfitRepository,
+            weatherCacheManager = WeatherCacheManager
+
         )
     }
 

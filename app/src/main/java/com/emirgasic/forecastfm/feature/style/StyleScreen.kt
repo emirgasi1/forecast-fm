@@ -1,5 +1,9 @@
 package com.emirgasic.forecastfm.feature.style
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.VerticalPager
@@ -10,6 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.ViewModelProvider
@@ -20,10 +25,9 @@ import com.emirgasic.forecastfm.core.navigation.Routes
 import com.emirgasic.forecastfm.core.ui.components.common.LoadingScreen
 import com.emirgasic.forecastfm.core.ui.components.common.ScreenTitle
 import com.emirgasic.forecastfm.core.ui.components.style.HeroOutfitCard
-import com.emirgasic.forecastfm.data.repository.OutfitRepository
-import com.emirgasic.forecastfm.data.repository.SavedOutfitRepository
 import com.emirgasic.forecastfm.di.ServiceLocator
 import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
+import kotlinx.coroutines.launch
 
 @Composable
 fun StyleScreen(
@@ -64,6 +68,27 @@ fun StyleScreen(
         viewModel.loadStyle()
     }
 
+    val topBarAlpha = remember { Animatable(0f) }
+    val pagerOffset = remember { Animatable(-1500f) }
+
+    LaunchedEffect(style) {
+        if (style != null) {
+            launch {
+                topBarAlpha.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 400)
+                )
+            }
+            pagerOffset.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessLow
+                )
+            )
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -73,7 +98,8 @@ fun StyleScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 20.dp, start = 16.dp, end = 16.dp)
-                .zIndex(1f), // Keeps it above the scrolling cards
+                .zIndex(1f)
+                .graphicsLayer { alpha = topBarAlpha.value },
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -117,7 +143,6 @@ fun StyleScreen(
                         Text("No outfits available", color = forecastColors.muted)
                     }
                 } else {
-
                     val currentBucketOutfits = allOutfits.filter {
                         com.emirgasic.forecastfm.data.model.WeatherCondition.from(it.weatherCondition).bucket == currentCondition.bucket
                     }
@@ -126,12 +151,13 @@ fun StyleScreen(
                     }
 
                     val sortedOutfits = currentBucketOutfits + otherOutfits
-
                     val pagerState = rememberPagerState(pageCount = { sortedOutfits.size })
 
                     VerticalPager(
                         state = pagerState,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { translationY = pagerOffset.value }, // Apply Drop
                         contentPadding = PaddingValues(top = 80.dp, bottom = 24.dp),
                         pageSpacing = 16.dp
                     ) { page ->

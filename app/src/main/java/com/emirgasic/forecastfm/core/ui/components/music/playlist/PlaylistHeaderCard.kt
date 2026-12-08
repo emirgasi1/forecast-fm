@@ -94,7 +94,7 @@ fun PlaylistHeaderCard(
             ) {
                 if (album.isNullOrBlank()) {
                     Icon(
-                        painter = painterResource(R.drawable.album_disc),
+                        painter = painterResource(R.drawable.disc_album),
                         contentDescription = "Album placeholder",
                         modifier = Modifier.size(96.dp),
                         tint = forecastColors.muted
@@ -186,7 +186,7 @@ fun PlaylistHeaderCard(
                 ) {
                     Icon(
                         painter = painterResource(
-                            if (isFavorite) R.drawable.heart_filled else R.drawable.heart
+                            if (isFavorite) R.drawable.ic_nav_feed_solid else R.drawable.ic_nav_feed_outline
                         ),
                         contentDescription = if (isFavorite) {
                             "Remove from favorites"

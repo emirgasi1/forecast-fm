@@ -1,8 +1,10 @@
 package com.emirgasic.forecastfm.data.repository
 
 import com.emirgasic.forecastfm.data.local.daos.music.PlaylistDao
+import com.emirgasic.forecastfm.data.local.daos.saved.SavedPlaylistDao
 import com.emirgasic.forecastfm.data.local.entities.music.SongEntity
 import com.emirgasic.forecastfm.data.local.entities.playlist.PlaylistEntity
+import com.emirgasic.forecastfm.data.local.entities.saved.SavedPlaylistEntity
 import com.emirgasic.forecastfm.data.model.Music
 import com.emirgasic.forecastfm.data.model.Playlist
 import com.emirgasic.forecastfm.network.playlist.PlaylistApi
@@ -12,17 +14,14 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 class PlaylistRepository(
-    private val playlistDao: PlaylistDao, // 👈 Add Room DAO
+    private val playlistDao: PlaylistDao,
+    private val savedPlaylistDao: SavedPlaylistDao,
     private val playlistApi: PlaylistApi
 ) {
 
-    // ==========================================
-    // LOCAL / ROOM FUNCTIONS
-    // ==========================================
-
     fun getLocalPlaylists(): Flow<List<Playlist>> {
         return playlistDao.getAllPlaylists().map { entities ->
-            entities.map { it.toDomain(emptyList()) } // We'll map songs separately if needed
+            entities.map { it.toDomain(emptyList()) }
         }
     }
 
@@ -30,6 +29,15 @@ class PlaylistRepository(
         return playlistDao.getPlaylistById(playlistId).map { entity ->
             entity?.toDomain(emptyList())
         }
+    }
+
+    // Room-first flow of saved playlist IDs
+    fun getSavedPlaylistIds(): Flow<List<String>> {
+        return savedPlaylistDao.getSavedPlaylists().map { list -> list.map { it.playlistId } }
+    }
+
+    fun isPlaylistSavedLocally(playlistId: String): Flow<Boolean> {
+        return savedPlaylistDao.isPlaylistSaved(playlistId)
     }
 
     suspend fun syncPlaylistsFromApi() {
@@ -52,7 +60,7 @@ class PlaylistRepository(
                         likes = response.likes,
                         spotifyUrl = response.spotifyUrl,
                         youtubeUrl = response.youtubeUrl,
-                        bestFor = response.bestFor.joinToString(",") // 👈 Join list to String
+                        bestFor = response.bestFor.joinToString(",")
                     )
                 )
 
@@ -71,14 +79,20 @@ class PlaylistRepository(
             }
 
             playlistDao.syncPlaylists(playlistEntities, songEntities)
-        } catch (e: Exception) {
-            // Offline: keep old Room data
+        } catch (_: Exception) {
         }
     }
 
-    // ==========================================
-    // NETWORK FUNCTIONS (Kept for compatibility)
-    // ==========================================
+    // Syncs remote favorite IDs into Room when online
+    suspend fun syncFavoritePlaylistsFromApi(userId: String) = withContext(Dispatchers.IO) {
+        try {
+            val remoteIds = playlistApi.getFavoritePlaylistIds(userId = userId)
+            remoteIds.forEach { id ->
+                savedPlaylistDao.savePlaylist(SavedPlaylistEntity(playlistId = id))
+            }
+        } catch (_: Exception) {
+        }
+    }
 
     suspend fun getFavoritePlaylists(userId: String): List<Playlist> = withContext(Dispatchers.IO) {
         playlistApi.getSavedPlaylists(userId).map { it.toPlaylist() }
@@ -93,11 +107,19 @@ class PlaylistRepository(
     }
 
     suspend fun favoritePlaylist(userId: String, playlistId: String) = withContext(Dispatchers.IO) {
-        playlistApi.favoritePlaylist(userId = userId, playlistId = playlistId)
+        savedPlaylistDao.savePlaylist(SavedPlaylistEntity(playlistId = playlistId))
+        try {
+            playlistApi.favoritePlaylist(userId = userId, playlistId = playlistId)
+        } catch (_: Exception) {
+        }
     }
 
     suspend fun unfavoritePlaylist(userId: String, playlistId: String) = withContext(Dispatchers.IO) {
-        playlistApi.unfavoritePlaylist(userId = userId, playlistId = playlistId)
+        savedPlaylistDao.unsavePlaylist(playlistId = playlistId)
+        try {
+            playlistApi.unfavoritePlaylist(userId = userId, playlistId = playlistId)
+        } catch (_: Exception) {
+        }
     }
 
     suspend fun getFavoritePlaylistIds(userId: String): List<String> = withContext(Dispatchers.IO) {
@@ -116,7 +138,6 @@ class PlaylistRepository(
     suspend fun updatePlaylistImage(playlistId: String, imageUrl: String) = withContext(Dispatchers.IO) {
         playlistApi.updatePlaylistImage(playlistId, imageUrl)
     }
-
 
     private fun PlaylistEntity.toDomain(songs: List<Music>) = Playlist(
         id = id,

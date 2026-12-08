@@ -86,7 +86,7 @@ fun ProfilePostCard(
                     )
                 } else {
                     Icon(
-                        painter = painterResource(R.drawable.magnify),
+                        painter = painterResource(R.drawable.search),
                         contentDescription = null,
                         modifier = Modifier.size(48.dp),
                         tint = forecastColors.muted

@@ -118,7 +118,7 @@ fun HeroOutfitCard(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = onLikeClick) {
                             Icon(
-                                painter = if (isSaved) painterResource(R.drawable.heart_filled) else painterResource(R.drawable.heart),
+                                painter = if (isSaved) painterResource(R.drawable.ic_nav_feed_solid) else painterResource(R.drawable.ic_nav_feed_outline),
                                 contentDescription = "Save",
                                 tint = if (isSaved) forecastColors.primary else forecastColors.muted
                             )

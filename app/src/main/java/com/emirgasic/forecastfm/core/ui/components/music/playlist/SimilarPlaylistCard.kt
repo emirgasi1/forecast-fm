@@ -89,7 +89,7 @@ fun SimilarPlaylistCard(
             ) {
                 if (albumUrl.isNullOrBlank()) {
                     Icon(
-                        painter = painterResource(R.drawable.album_disc),
+                        painter = painterResource(R.drawable.disc_album),
                         contentDescription = "Album placeholder",
                         modifier = Modifier.size(52.dp),
                         tint = forecastColors.muted

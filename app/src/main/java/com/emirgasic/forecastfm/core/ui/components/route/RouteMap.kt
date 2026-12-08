@@ -9,12 +9,14 @@ import androidx.compose.ui.unit.dp
 import com.emirgasic.forecastfm.core.utils.RouteGeoJson
 import com.emirgasic.forecastfm.core.utils.RouteZoomCalculator
 import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
+import org.maplibre.compose.camera.CameraAnimation
 import org.maplibre.compose.camera.CameraPosition
-import org.maplibre.compose.camera.rememberCameraState
+import org.maplibre.compose.camera.CameraUpdate
 import org.maplibre.compose.expressions.dsl.const
 import org.maplibre.compose.layers.CircleLayer
 import org.maplibre.compose.layers.LineLayer
 import org.maplibre.compose.map.MaplibreMap
+import org.maplibre.compose.map.rememberMapState
 import org.maplibre.compose.sources.GeoJsonData
 import org.maplibre.compose.sources.rememberGeoJsonSource
 import org.maplibre.compose.style.BaseStyle
@@ -36,46 +38,16 @@ fun RouteMap(
     val originMarkerColor = forecastColors.primary
     val destinationMarkerColor = forecastColors.accent
 
-    val cameraState = rememberCameraState(
-        firstPosition = CameraPosition(
-            target = Position(
+    // 1. Declare mapState with the layers inside
+    val mapState = rememberMapState(
+        baseStyle = BaseStyle.Json(styleJson),
+        initialCameraPosition = CameraPosition(
+            center = Position(
                 latitude = (originLat + destinationLat) / 2,
                 longitude = (originLng + destinationLng) / 2
             ),
             zoom = 12.5
         )
-    )
-
-    LaunchedEffect(routePoints) {
-        if (routePoints.isNotEmpty()) {
-            val lats = routePoints.map { it.first } + listOf(originLat, destinationLat)
-            val lngs = routePoints.map { it.second } + listOf(originLng, destinationLng)
-
-            val minLat = lats.minOrNull() ?: 43.85
-            val maxLat = lats.maxOrNull() ?: 43.86
-            val minLng = lngs.minOrNull() ?: 18.41
-            val maxLng = lngs.maxOrNull() ?: 18.43
-
-            val centerLat = (minLat + maxLat) / 2
-            val centerLng = (minLng + maxLng) / 2
-            val latSpan = maxLat - minLat
-
-            cameraState.animateTo(
-                CameraPosition(
-                    target = Position(
-                        latitude = centerLat + latSpan * 0.25,
-                        longitude = centerLng
-                    ),
-                    zoom = RouteZoomCalculator.calculateZoom(minLat, maxLat, minLng, maxLng) - 0.8
-                )
-            )
-        }
-    }
-
-    MaplibreMap(
-        modifier = modifier.fillMaxSize(),
-        cameraState = cameraState,
-        baseStyle = BaseStyle.Json(styleJson)
     ) {
         if (routePoints.isNotEmpty()) {
             val routeJson = RouteGeoJson.buildRouteJson(routePoints)
@@ -121,4 +93,37 @@ fun RouteMap(
             strokeOpacity = const(1f)
         )
     }
+
+    // 2. Animate the camera using the new mapState API
+    LaunchedEffect(routePoints) {
+        if (routePoints.isNotEmpty()) {
+            val lats = routePoints.map { it.first } + listOf(originLat, destinationLat)
+            val lngs = routePoints.map { it.second } + listOf(originLng, destinationLng)
+
+            val minLat = lats.minOrNull() ?: 43.85
+            val maxLat = lats.maxOrNull() ?: 43.86
+            val minLng = lngs.minOrNull() ?: 18.41
+            val maxLng = lngs.maxOrNull() ?: 18.43
+
+            val centerLat = (minLat + maxLat) / 2
+            val centerLng = (minLng + maxLng) / 2
+            val latSpan = maxLat - minLat
+
+            mapState.animateCamera(
+                update = CameraUpdate(
+                    center = Position(
+                        latitude = centerLat + latSpan * 0.25,
+                        longitude = centerLng
+                    ),
+                    zoom = RouteZoomCalculator.calculateZoom(minLat, maxLat, minLng, maxLng) - 0.8
+                ),
+                animation = CameraAnimation.Ease.Standard
+            )
+        }
+    }
+
+    MaplibreMap(
+        modifier = modifier.fillMaxSize(),
+        state = mapState
+    )
 }

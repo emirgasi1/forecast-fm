@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,25 +20,23 @@ fun ForecastItem(
     day: String,
     temperature: String,
     modifier: Modifier = Modifier
-){
-
+) {
     val forecastColors = LocalForecastColors.current
 
     Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = modifier.widthIn(min = 52.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
-    ){
-
+    ) {
         Image(
             painter = painterResource(icon),
-            contentDescription = day,
+            contentDescription = "$day forecast",
             modifier = Modifier.size(30.dp)
         )
 
         Text(
             text = day,
-            color = forecastColors.muted,
+            color = forecastColors.body,
             style = MaterialTheme.typography.titleMedium
         )
 

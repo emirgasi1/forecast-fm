@@ -65,12 +65,15 @@ object ServiceLocator {
     fun provideSavedPlaylistRepository(): SavedPlaylistRepository {
         return SavedPlaylistRepository(savedPlaylistDao = database!!.savedPlaylistDao())
     }
+
     fun providePlaylistRepository(): PlaylistRepository {
         return PlaylistRepository(
             playlistDao = database!!.playlistDao(),
+            savedPlaylistDao = database!!.savedPlaylistDao(),
             playlistApi = com.emirgasic.forecastfm.network.playlist.PlaylistApi()
         )
     }
+
     fun provideMusicHistoryRepository(): MusicHistoryRepository {
         return MusicHistoryRepository(database!!.musicHistoryDao())
     }
@@ -88,6 +91,7 @@ object ServiceLocator {
             cacheManager = com.emirgasic.forecastfm.data.local.datastore.ProfileCacheManager(appContext!!)
         )
     }
+
     fun provideWeatherCacheManager(): WeatherCacheManager {
         return WeatherCacheManager(appContext!!)
     }

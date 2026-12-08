@@ -46,7 +46,7 @@ fun MapPreviewCard(
             ) {
 
                 Icon(
-                    painter = painterResource(R.drawable.mappin),
+                    painter = painterResource(R.drawable.ic_nav_map_solid),
                     contentDescription = null,
                     modifier = Modifier.size(30.dp),
                     tint = forecastColors.primary

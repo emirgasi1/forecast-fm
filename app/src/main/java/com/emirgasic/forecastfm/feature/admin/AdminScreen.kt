@@ -31,6 +31,12 @@ import com.emirgasic.forecastfm.core.ui.components.admin.AdminDebugRow
 import com.emirgasic.forecastfm.core.ui.components.admin.AdminSectionTitle
 import com.emirgasic.forecastfm.core.ui.components.admin.AdminThemeOption
 import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.FilterChip
+import com.emirgasic.forecastfm.core.ui.components.admin.AdminWeatherOverride
+import com.emirgasic.forecastfm.data.model.WeatherCondition
 
 @Composable
 fun AdminScreen(
@@ -102,6 +108,42 @@ fun AdminScreen(
                     selected = currentTheme == AppTheme.NIGHT,
                     onSelect = { viewModel.setTheme(AppTheme.NIGHT) }
                 )
+            }
+            item { Spacer(Modifier.height(24.dp)) }
+
+            item {
+                AdminSectionTitle("Weather Override (Demo)")
+
+                // Row of chips for each weather option
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // AUTO chip
+                    FilterChip(
+                        selected = AdminWeatherOverride.forcedWeather.collectAsState().value == null,
+                        onClick = { AdminWeatherOverride.setOverride(null) },
+                        label = { Text("Auto") }
+                    )
+                    // Weather chips
+                    listOf(
+                        WeatherCondition.SUNNY,
+                        WeatherCondition.PARTLY_CLOUDY,
+                        WeatherCondition.CLOUDY,
+                        WeatherCondition.FOGGY,
+                        WeatherCondition.DRIZZLE,
+                        WeatherCondition.RAIN,
+                        WeatherCondition.THUNDERSTORM,
+                        WeatherCondition.SNOW
+                    ).forEach { condition ->
+                        val isSelected = AdminWeatherOverride.forcedWeather.collectAsState().value == condition
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { AdminWeatherOverride.setOverride(condition) },
+                            label = { Text(condition.displayName) }
+                        )
+                    }
+                }
             }
 
             item { Spacer(Modifier.height(24.dp)) }

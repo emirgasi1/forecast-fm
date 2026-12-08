@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -37,6 +38,7 @@ import androidx.navigation.NavController
 import com.emirgasic.forecastfm.R
 import com.emirgasic.forecastfm.core.datastore.TokenManager
 import com.emirgasic.forecastfm.core.navigation.Routes
+import com.emirgasic.forecastfm.core.navigation.TabTransitionState
 import com.emirgasic.forecastfm.core.onboarding.OnboardingPreferences
 import com.emirgasic.forecastfm.core.ui.components.common.LoadingScreen
 import com.emirgasic.forecastfm.core.ui.components.common.ScreenTitle
@@ -48,16 +50,15 @@ import com.emirgasic.forecastfm.core.ui.components.music.MusicHistoryCard
 import com.emirgasic.forecastfm.core.ui.components.music.PlaylistCarousel
 import com.emirgasic.forecastfm.core.ui.components.music.RecommendedMusicCard
 import com.emirgasic.forecastfm.core.ui.components.music.playlist.MusicRow
+import com.emirgasic.forecastfm.core.ui.modifiers.staggeredSlideInFromLeft
+import com.emirgasic.forecastfm.core.ui.modifiers.staggeredSlideInFromRight
 import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
-import com.emirgasic.forecastfm.data.repository.LocationRepository
-import com.emirgasic.forecastfm.data.repository.MusicHistoryRepository
-import com.emirgasic.forecastfm.data.repository.PlaylistRepository
 import com.emirgasic.forecastfm.data.repository.UserRepository
-import com.emirgasic.forecastfm.data.repository.WeatherRepository
 import com.emirgasic.forecastfm.data.repository.YouTubeRepository
 import com.emirgasic.forecastfm.di.ServiceLocator
 import com.emirgasic.forecastfm.network.playlist.PlaylistApi
 import com.emirgasic.forecastfm.network.user.UserApi
+
 @Composable
 fun MusicScreen(
     mainNavController: NavController,
@@ -81,7 +82,7 @@ fun MusicScreen(
                     tokenManager = tokenManager,
                     onboardingPrefs = OnboardingPreferences(context),
                     playlistRepository = playlistRepository,
-                    locationRepository = ServiceLocator.provideLocationRepository(), // 👈 FIXED
+                    locationRepository = ServiceLocator.provideLocationRepository(),
                     weatherRepository = ServiceLocator.provideWeatherRepository(),
                     musicHistoryRepository = ServiceLocator.provideMusicHistoryRepository(),
                     userRepository = userRepository,
@@ -105,10 +106,18 @@ fun MusicScreen(
 
     LaunchedEffect(Unit) {
         viewModel.loadUserPreferences()
+        kotlinx.coroutines.delay(300)
         viewModel.loadPlaylists()
         viewModel.loadFavoritePlaylists()
         viewModel.loadMusicHistory()
     }
+
+    val initialDirection = remember { TabTransitionState.direction }
+    val slideModifier: (Int) -> Modifier = { index ->
+        if (initialDirection == 1) Modifier.staggeredSlideInFromRight(index)
+        else Modifier.staggeredSlideInFromLeft(index)
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -118,17 +127,19 @@ fun MusicScreen(
         Column(
             modifier = Modifier.fillMaxSize()
         ) {
-            ScreenTitle(
-                title = "Music"
-            )
+            Box(modifier = slideModifier(0)) {
+                ScreenTitle(title = "Music")
+            }
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            SearchField(
-                value = search,
-                onValueChange = { viewModel.updateSearch(it) },
-                placeholder = "Search songs..."
-            )
+            Box(modifier = slideModifier(1)) {
+                SearchField(
+                    value = search,
+                    onValueChange = { viewModel.updateSearch(it) },
+                    placeholder = "Search songs..."
+                )
+            }
 
             if (search.isNotBlank()) {
                 Box(
@@ -192,108 +203,125 @@ fun MusicScreen(
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                     contentPadding = PaddingValues(bottom = 30.dp)
                 ) {
-
-                    item {
+                    item{
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        WeatherRecommendationHeader(
-                            title = "Today's Vibe",
-                            subtitle = weather?.let {
-                                "${it.condition}, ${it.temperature} - Discover new music"
-                            } ?: "Loading weather...",
-                            icon = painterResource(weather?.icon ?: R.drawable.sun)
-                        )
+                    }
+                    item {
+                        Box(modifier = slideModifier(2)) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            WeatherRecommendationHeader(
+                                title = "Today's Vibe",
+                                subtitle = weather?.let {
+                                    "${it.condition}, ${it.temperature} - Discover new music"
+                                } ?: "Loading weather...",
+                                icon = painterResource(weather?.icon ?: R.drawable.sun)
+                            )
+                        }
                     }
 
                     if (weatherPlaylists.isNotEmpty()) {
                         item {
-                            PlaylistCarousel(
-                                playlists = weatherPlaylists,
-                                favoritePlaylistIds = favoritePlaylistIds,
-                                onFavoriteClick = { viewModel.toggleFavorite(it) },
-                                onPlayClick = { playlist ->
-                                    viewModel.openPlaylist(playlist)
-                                    playlist.youtubeUrl?.let { url ->
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            Box(modifier = slideModifier(3)) {
+                                PlaylistCarousel(
+                                    playlists = weatherPlaylists,
+                                    favoritePlaylistIds = favoritePlaylistIds,
+                                    onFavoriteClick = { viewModel.toggleFavorite(it) },
+                                    onPlayClick = { playlist ->
+                                        viewModel.openPlaylist(playlist)
+                                        playlist.youtubeUrl?.let { url ->
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                        }
+                                    },
+                                    onClick = { playlist ->
+                                        rootNavController.navigate(Routes.playlistRoute(playlist.id))
                                     }
-                                },
-                                onClick = { playlist ->
-                                    rootNavController.navigate(Routes.playlistRoute(playlist.id))
-                                }
-                            )
+                                )
+                            }
                         }
                     }
 
                     if (trendingPlaylists.isNotEmpty()) {
                         item {
-                            Spacer(modifier = Modifier.height(8.dp))
-
-                            SectionTitle(
-                                title = "Trending",
-                                icon = painterResource(R.drawable.fire)
-                            )
+                            Box(modifier = slideModifier(4)) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                SectionTitle(
+                                    title = "Trending",
+                                    icon = painterResource(R.drawable.flame)
+                                )
+                            }
                         }
 
                         item {
-                            LazyRow(
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                items(trendingPlaylists) { playlist ->
-                                    CompactPlaylistCard(
-                                        title = playlist.title,
-                                        genre = playlist.genre,
-                                        image = playlist.albumImageUrl,
-                                        onClick = {
-                                            rootNavController.navigate(Routes.playlistRoute(playlist.id))
-                                        }
-                                    )
+                            Box(modifier = slideModifier(5)) {
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    items(trendingPlaylists) { playlist ->
+                                        CompactPlaylistCard(
+                                            title = playlist.title,
+                                            genre = playlist.genre,
+                                            image = playlist.albumImageUrl,
+                                            onClick = {
+                                                rootNavController.navigate(Routes.playlistRoute(playlist.id))
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
 
                     item {
-                        SectionTitle(
-                            title = "Music History",
-                            icon = painterResource(R.drawable.music)
-                        )
+                        Box(modifier = slideModifier(6)) {
+                            SectionTitle(
+                                title = "Music History",
+                                icon = painterResource(R.drawable.ic_nav_music_solid)
+                            )
+                        }
                     }
 
                     item {
-                        MusicHistoryCard(
-                            lastPlayed = lastPlayed,
-                            onClick = {
-                                rootNavController.navigate(Routes.MusicHistory)
-                            }
-                        )
+                        Box(modifier = slideModifier(7)) {
+                            MusicHistoryCard(
+                                lastPlayed = lastPlayed,
+                                onClick = {
+                                    rootNavController.navigate(Routes.MusicHistory)
+                                }
+                            )
+                        }
                     }
 
                     recommendedPlaylist?.let { playlist ->
                         item {
-                            SectionTitle(
-                                title = "Recommended For You",
-                                icon = painterResource(R.drawable.stars)
-                            )
+                            Box(modifier = slideModifier(8)) {
+                                SectionTitle(
+                                    title = "Recommended For You",
+                                    icon = painterResource(R.drawable.star)
+                                )
+                            }
                         }
 
                         item {
-                            RecommendedMusicCard(
-                                id = playlist.id,
-                                image = playlist.albumImageUrl,
-                                title = playlist.title,
-                                genre = playlist.genre,
-                                mood = playlist.mood,
-                                likes = playlist.likes.toString(),
-                                onPlayClick = {
-                                    viewModel.openPlaylist(playlist)
-                                    playlist.youtubeUrl?.let { url ->
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            Box(modifier = slideModifier(9)) {
+                                RecommendedMusicCard(
+                                    id = playlist.id,
+                                    image = playlist.albumImageUrl,
+                                    title = playlist.title,
+                                    genre = playlist.genre,
+                                    mood = playlist.mood,
+                                    likes = playlist.likes.toString(),
+                                    onPlayClick = {
+                                        viewModel.openPlaylist(playlist)
+                                        playlist.youtubeUrl?.let { url ->
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                        }
+                                    },
+                                    onViewPlaylistClick = { id ->
+                                        rootNavController.navigate(Routes.playlistRoute(id))
                                     }
-                                },
-                                onViewPlaylistClick = { id ->
-                                    rootNavController.navigate(Routes.playlistRoute(id))
-                                }
-                            )
+                                )
+                            }
                         }
                     }
                 }

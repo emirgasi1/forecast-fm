@@ -1,5 +1,6 @@
 package com.emirgasic.forecastfm.core.theme
 
+import com.emirgasic.forecastfm.data.model.TimeOfDay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,19 +24,19 @@ object ThemeManager {
 
     fun resolveTheme(): AppTheme {
         val selected = _selectedTheme.value
-        return if (selected == AppTheme.AUTO) autoThemeForHour() else selected
+        return if (selected == AppTheme.AUTO) autoThemeForTimeOfDay() else selected
     }
 
     fun currentHour(): Int {
         return Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
     }
 
-    private fun autoThemeForHour(): AppTheme {
-        val hour = currentHour()
-        return when (hour) {
-            in 6..11 -> AppTheme.MORNING
-            in 12..17 -> AppTheme.AFTERNOON
-            else -> AppTheme.NIGHT
+    private fun autoThemeForTimeOfDay(): AppTheme {
+        return when (TimeOfDay.current()) {
+            TimeOfDay.MORNING -> AppTheme.MORNING
+            TimeOfDay.AFTERNOON -> AppTheme.AFTERNOON
+            TimeOfDay.EVENING -> AppTheme.NIGHT
+            TimeOfDay.NIGHT -> AppTheme.NIGHT
         }
     }
 }

@@ -78,7 +78,7 @@ object NotificationHelper {
         if (!canPost(context)) return
 
         val builder = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(R.drawable.mappin)
+            .setSmallIcon(R.drawable.ic_nav_map_outline)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))

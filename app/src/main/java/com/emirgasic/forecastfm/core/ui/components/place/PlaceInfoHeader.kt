@@ -46,7 +46,7 @@ fun PlaceInfoHeader(
 
         Icon(
             painter = painterResource(
-                if (isSaved) R.drawable.bookmark_filled else R.drawable.bookmark
+                if (isSaved) R.drawable.bookmark_check else R.drawable.bookmark
             ),
             contentDescription = if (isSaved) "Unsave" else "Save",
             modifier = Modifier

@@ -1,9 +1,10 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
-    id("com.google.devtools.ksp") version "2.2.0-2.0.2"}
+    id("com.google.devtools.ksp") version "2.3.6"}
 
 val youtubeApiKey: String = project.rootProject.file("local.properties")
     .takeIf { it.exists() }
@@ -14,12 +15,12 @@ val youtubeApiKey: String = project.rootProject.file("local.properties")
 
 android {
     namespace = "com.emirgasic.forecastfm"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.emirgasic.forecastfm"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 37
         versionCode = 1
         versionName = "1.0"
 
@@ -41,8 +42,10 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
-    kotlinOptions {
-        jvmTarget = "11"
+    kotlin {
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
+        }
     }
     buildFeatures {
         compose = true
@@ -57,6 +60,7 @@ android {
 
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.remote.creation.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
 
     implementation(libs.androidx.core.ktx)
@@ -90,6 +94,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.play.services)
 
     // Map + location
+    runtimeOnly(libs.maplibre.compose.runtime.opengl.android)
     implementation(libs.maplibre.compose)
     implementation(libs.play.services.location)
 

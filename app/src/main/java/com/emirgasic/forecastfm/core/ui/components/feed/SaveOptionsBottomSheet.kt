@@ -98,7 +98,7 @@ fun SaveOptionsBottomSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.music),
+                    painter = painterResource(R.drawable.ic_nav_music_solid),
                     contentDescription = "Save Playlist",
                     modifier = Modifier.size(24.dp),
                     tint = forecastColors.body
@@ -131,7 +131,7 @@ fun SaveOptionsBottomSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.clothes),
+                    painter = painterResource(R.drawable.ic_nav_style_solid),
                     contentDescription = "Save Style",
                     modifier = Modifier.size(24.dp),
                     tint = forecastColors.body

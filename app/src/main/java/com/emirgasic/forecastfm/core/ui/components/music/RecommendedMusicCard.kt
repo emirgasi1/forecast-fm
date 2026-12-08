@@ -84,7 +84,7 @@ fun RecommendedMusicCard(
             ) {
                 if (image.isNullOrBlank()) {
                     Icon(
-                        painter = painterResource(R.drawable.album_disc),
+                        painter = painterResource(R.drawable.disc_album),
                         contentDescription = "Album placeholder",
                         modifier = Modifier.size(52.dp),
                         tint = forecastColors.muted
@@ -130,7 +130,7 @@ fun RecommendedMusicCard(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Icon(
-                            painter = painterResource(R.drawable.music),
+                            painter = painterResource(R.drawable.ic_nav_music_solid),
                             contentDescription = "Play",
                             modifier = Modifier.size(18.dp),
                             tint = forecastColors.primary
@@ -147,7 +147,7 @@ fun RecommendedMusicCard(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Icon(
-                            painter = painterResource(R.drawable.heart),
+                            painter = painterResource(R.drawable.ic_nav_feed_outline),
                             contentDescription = "Likes",
                             modifier = Modifier.size(16.dp),
                             tint = forecastColors.muted

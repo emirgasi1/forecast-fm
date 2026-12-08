@@ -147,7 +147,7 @@ fun NewPostScreen(
             item {
                 ImagePickerCard(
                     image = post.image,
-                    icon = painterResource(R.drawable.clothes),
+                    icon = painterResource(R.drawable.ic_nav_style_solid),
                     text = if (post.image != null) "Change photo" else "Add a photo",
                     onClick = {
                         imagePicker.pickFromGallery()

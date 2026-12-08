@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.dp
 import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
+import java.util.Locale
 
 @Composable
 fun WeatherCard(
@@ -25,8 +26,8 @@ fun WeatherCard(
     wind: String,
     modifier: Modifier = Modifier
 ) {
-
     val forecastColors = LocalForecastColors.current
+    val formattedWind = rememberFormattedWind(wind)
 
     Card(
         modifier = modifier
@@ -47,7 +48,6 @@ fun WeatherCard(
             containerColor = forecastColors.card
         )
     ) {
-
         Column(
             modifier = Modifier.padding(
                 start = 16.dp,
@@ -56,10 +56,9 @@ fun WeatherCard(
                 bottom = 20.dp
             )
         ) {
-
             Text(
                 text = "Weather Forecast",
-                color = forecastColors.muted,
+                color = forecastColors.body.copy(alpha = 0.82f),
                 style = MaterialTheme.typography.titleMedium
             )
 
@@ -91,8 +90,17 @@ fun WeatherCard(
 
             WeatherInfoRow(
                 title = "Wind:",
-                value = wind
+                value = formattedWind
             )
         }
     }
+}
+
+private fun rememberFormattedWind(rawWind: String): String {
+    val trimmed = rawWind.trim()
+    val match = Regex("""^([-+]?\d+(?:[.,]\d+)?)\s*(.*)$""").matchEntire(trimmed) ?: return trimmed
+    val number = match.groupValues[1].replace(',', '.').toDoubleOrNull() ?: return trimmed
+    val unit = match.groupValues[2].ifBlank { "km/h" }
+    val rounded = String.format(Locale.US, "%.1f", number)
+    return "$rounded $unit"
 }

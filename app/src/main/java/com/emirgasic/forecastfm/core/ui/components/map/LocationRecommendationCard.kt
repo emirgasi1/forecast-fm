@@ -58,7 +58,7 @@ fun LocationRecommendationCard(
         ) {
 
             IconText(
-                icon = painterResource(R.drawable.mappin),
+                icon = painterResource(R.drawable.ic_nav_map_solid),
                 text = location
             )
 
@@ -95,12 +95,12 @@ fun LocationRecommendationCard(
             }
 
             IconText(
-                icon = painterResource(R.drawable.music),
+                icon = painterResource(R.drawable.ic_nav_music_solid),
                 text = music
             )
 
             IconText(
-                icon = painterResource(R.drawable.clothes),
+                icon = painterResource(R.drawable.ic_nav_style_solid),
                 text = outfit
             )
 

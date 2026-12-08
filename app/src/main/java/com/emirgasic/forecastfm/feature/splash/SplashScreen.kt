@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -39,16 +40,38 @@ import com.emirgasic.forecastfm.R
 fun SplashScreen(
     modifier: Modifier = Modifier
 ) {
+    // Used for the loading bar progress
     var started by remember { mutableStateOf(false) }
+
+    // Used to trigger the exit animation right at the 2-second mark
+    var isFinished by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         started = true
+        // 1. Wait for the loading bar to finish (2000ms)
+        kotlinx.coroutines.delay(2000)
+        // 2. Trigger the exit animation
+        isFinished = true
     }
 
+    // Loading bar progress (0f to 1f)
     val progress by animateFloatAsState(
         targetValue = if (started) 1f else 0f,
         animationSpec = tween(durationMillis = 2000, easing = LinearEasing),
         label = "splash_progress"
+    )
+
+    // Exit Animation values (Scales up and fades out)
+    val exitAlpha by animateFloatAsState(
+        targetValue = if (isFinished) 0f else 1f,
+        animationSpec = tween(durationMillis = 500),
+        label = "splash_exit_alpha"
+    )
+
+    val exitScale by animateFloatAsState(
+        targetValue = if (isFinished) 1.1f else 1f,
+        animationSpec = tween(durationMillis = 500),
+        label = "splash_exit_scale"
     )
 
     Box(
@@ -60,7 +83,13 @@ fun SplashScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp),
+                .padding(horizontal = 24.dp)
+                // Apply the animation modifiers here
+                .graphicsLayer {
+                    alpha = exitAlpha
+                    scaleX = exitScale
+                    scaleY = exitScale
+                },
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Image(

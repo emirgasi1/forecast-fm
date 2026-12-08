@@ -58,5 +58,37 @@ fun modalPopExit(): ExitTransition =
         animationSpec = tween(DURATION, easing = FastOutSlowInEasing)
     )
 
+fun horizontalSlideIn(): EnterTransition {
+    val dir = TabTransitionState.direction
+    return slideInHorizontally(
+        initialOffsetX = { fullWidth -> fullWidth * dir },
+        animationSpec = tween(320, easing = FastOutSlowInEasing)
+    ) + fadeIn(tween(320))
+}
+
+fun horizontalSlideExit(): ExitTransition {
+    val dir = TabTransitionState.direction
+    return slideOutHorizontally(
+        targetOffsetX = { fullWidth -> -(fullWidth * dir) / 3 },
+        animationSpec = tween(320, easing = FastOutSlowInEasing)
+    ) + fadeOut(tween(320))
+}
+
+fun horizontalSlidePopIn(): EnterTransition {
+    val dir = TabTransitionState.direction
+    return slideInHorizontally(
+        initialOffsetX = { fullWidth -> -(fullWidth * dir) / 3 },
+        animationSpec = tween(320, easing = FastOutSlowInEasing)
+    ) + fadeIn(tween(320))
+}
+
+fun horizontalSlidePopExit(): ExitTransition {
+    val dir = TabTransitionState.direction
+    return slideOutHorizontally(
+        targetOffsetX = { fullWidth -> fullWidth * dir },
+        animationSpec = tween(320, easing = FastOutSlowInEasing)
+    ) + fadeOut(tween(320))
+}
+
 fun tabEnter(): EnterTransition = EnterTransition.None
 fun tabExit(): ExitTransition = ExitTransition.None

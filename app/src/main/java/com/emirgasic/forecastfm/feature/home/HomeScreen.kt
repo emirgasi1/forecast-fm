@@ -5,11 +5,11 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,8 +22,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,6 +52,7 @@ import com.emirgasic.forecastfm.core.ui.components.common.LoadingScreen
 import com.emirgasic.forecastfm.core.ui.components.common.SectionTitle
 import com.emirgasic.forecastfm.core.ui.components.common.WeatherCard
 import com.emirgasic.forecastfm.core.ui.components.home.PlaylistCard
+import com.emirgasic.forecastfm.core.ui.modifiers.staggeredFallIn
 import com.emirgasic.forecastfm.data.repository.HomeRepository
 import com.emirgasic.forecastfm.di.ServiceLocator
 import com.emirgasic.forecastfm.feature.map.LocationManager
@@ -74,7 +77,7 @@ fun HomeScreen(
                     onboardingPrefs = OnboardingPreferences(context),
                     homeRepository = HomeRepository(),
                     locationRepository = ServiceLocator.provideLocationRepository(),
-                    weatherRepository = ServiceLocator.provideWeatherRepository(), // 👈 UPDATED
+                    weatherRepository = ServiceLocator.provideWeatherRepository(),
                     playlistRepository = ServiceLocator.providePlaylistRepository()
                 ) as T
             }
@@ -126,7 +129,9 @@ fun HomeScreen(
 
         HomeUiState.Loading -> {
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(forecastColors.background),
                 contentAlignment = Alignment.Center
             ) {
                 LoadingScreen()
@@ -135,21 +140,32 @@ fun HomeScreen(
 
         is HomeUiState.Error -> {
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(forecastColors.background),
                 contentAlignment = Alignment.Center
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(24.dp)
                 ) {
                     Text(
                         text = state.message,
+                        color = forecastColors.body,
                         style = MaterialTheme.typography.bodyLarge
                     )
                     Button(
-                        onClick = { viewModel.loadHome(null, null) }
+                        onClick = { viewModel.loadHome(null, null) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = forecastColors.accent,
+                            contentColor = forecastColors.surface
+                        )
                     ) {
-                        Text("Retry")
+                        Text(
+                            text = "Retry",
+                            style = MaterialTheme.typography.labelLarge
+                        )
                     }
                 }
             }
@@ -157,69 +173,86 @@ fun HomeScreen(
 
         is HomeUiState.Success -> {
             val home = state.home
+            val forecastDaysCount = home.forecast.size.coerceAtLeast(1)
 
             Box(
                 modifier = modifier
                     .fillMaxSize()
-                    .background(color = MaterialTheme.colorScheme.background)
+                    .background(color = forecastColors.background)
             ) {
                 LazyColumn(
                     horizontalAlignment = Alignment.Start,
                     verticalArrangement = Arrangement.Top,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(10.dp)
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 12.dp,
+                        bottom = 96.dp
+                    ),
+                    modifier = Modifier.fillMaxSize()
                 ) {
                     item {
-                        Spacer(modifier = Modifier.height(40.dp))
+                        Spacer(modifier = Modifier.height(32.dp))
 
                         Row(
                             horizontalArrangement = Arrangement.Start,
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .staggeredFallIn(index = 0)
                         ) {
                             Text(
                                 text = home.greeting,
-                                color = MaterialTheme.colorScheme.onBackground,
+                                color = forecastColors.body,
                                 style = MaterialTheme.typography.titleSmall
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Image(
+                            Icon(
                                 painter = painterResource(home.weather.icon),
                                 contentDescription = "${home.weather.condition} weather",
-                                modifier = Modifier.size(24.dp)
+                                tint = forecastColors.accent,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
 
                         Text(
                             text = home.weather.location,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            style = MaterialTheme.typography.headlineMedium
+                            color = forecastColors.title,
+                            style = MaterialTheme.typography.headlineMedium,
+                            modifier = Modifier.staggeredFallIn(index = 1)
                         )
 
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
 
-                        WeatherCard(
-                            temperature = home.weather.temperature,
-                            weather = home.weather.condition,
-                            feelsLike = home.weather.feelsLike,
-                            humidity = home.weather.humidity,
-                            wind = home.weather.wind
-                        )
+                        Box(modifier = Modifier.staggeredFallIn(index = 2)) {
+                            WeatherCard(
+                                temperature = home.weather.temperature,
+                                weather = home.weather.condition,
+                                feelsLike = home.weather.feelsLike,
+                                humidity = home.weather.humidity,
+                                wind = home.weather.wind
+                            )
+                        }
 
                         Spacer(modifier = Modifier.height(26.dp))
 
-                        SectionTitle(title = "5-day Forecast")
+                        Box(modifier = Modifier.staggeredFallIn(index = 3)) {
+                            SectionTitle(
+                                title = if (forecastDaysCount == 5) "5-day Forecast"
+                                else "$forecastDaysCount-day Forecast"
+                            )
+                        }
 
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
 
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .staggeredFallIn(index = 4)
                                 .shadow(
-                                    elevation = 3.dp,
+                                    elevation = 4.dp,
                                     shape = MaterialTheme.shapes.medium,
                                     ambientColor = forecastColors.shadow.copy(alpha = 0.25f),
                                     spotColor = forecastColors.shadow.copy(alpha = 0.4f)
@@ -227,17 +260,15 @@ fun HomeScreen(
                             shape = MaterialTheme.shapes.medium,
                             border = BorderStroke(1.dp, forecastColors.border),
                             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = forecastColors.card
-                            ),
+                            colors = CardDefaults.cardColors(containerColor = forecastColors.card),
                             onClick = { rootNavController.navigate(Routes.Weather) }
                         ) {
                             LazyRow(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(12.dp),
+                                    .padding(horizontal = 14.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(26.dp)
+                                horizontalArrangement = Arrangement.spacedBy(18.dp)
                             ) {
                                 items(home.forecast) { forecast ->
                                     ForecastItem(
@@ -248,27 +279,30 @@ fun HomeScreen(
                                 }
                             }
                         }
+
                         Spacer(modifier = Modifier.height(26.dp))
 
-                        SectionTitle(title = "Today's Soundtrack")
+                        Box(modifier = Modifier.staggeredFallIn(index = 5)) {
+                            SectionTitle(title = "Today's Soundtrack")
+                        }
 
-                        Spacer(modifier = Modifier.height(20.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
 
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(20.dp)
-                        ) {
-                            home.playlists.forEach { playlist ->
-                                PlaylistCard(
-                                    title = playlist.title,
-                                    genre = playlist.genre,
-                                    artwork = playlist.albumImageUrl,
-                                    likes = playlist.likes.toString(),
-                                    onClick = {
-                                        rootNavController.navigate(
-                                            Routes.playlistRoute(playlist.id)
-                                        )
-                                    }
-                                )
+                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            home.playlists.forEachIndexed { index, playlist ->
+                                Box(modifier = Modifier.staggeredFallIn(index = 6 + index)) {
+                                    PlaylistCard(
+                                        title = playlist.title,
+                                        genre = playlist.genre,
+                                        artwork = playlist.albumImageUrl,
+                                        likes = playlist.likes.toString(),
+                                        onClick = {
+                                            rootNavController.navigate(
+                                                Routes.playlistRoute(playlist.id)
+                                            )
+                                        }
+                                    )
+                                }
                             }
                         }
                     }

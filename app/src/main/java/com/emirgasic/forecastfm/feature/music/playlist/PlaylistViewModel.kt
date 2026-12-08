@@ -6,6 +6,9 @@ import com.emirgasic.forecastfm.core.datastore.TokenManager
 import com.emirgasic.forecastfm.core.utils.YouTubeMapper
 import com.emirgasic.forecastfm.core.utils.YouTubeUtils
 import com.emirgasic.forecastfm.data.model.Playlist
+import com.emirgasic.forecastfm.data.model.TimeOfDay
+import com.emirgasic.forecastfm.data.model.WeatherCondition
+import com.emirgasic.forecastfm.data.recommender.RecommendationScorer
 import com.emirgasic.forecastfm.data.repository.PlaylistRepository
 import com.emirgasic.forecastfm.network.youtube.YouTubeApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -86,23 +89,14 @@ class PlaylistViewModel(
     private suspend fun loadSimilarPlaylists(currentPlaylist: Playlist) {
         try {
             val allPlaylists = playlistRepository.getPlaylists()
-
-            val similar = allPlaylists
-                .filter { it.id != currentPlaylist.id }
-                .map { playlist ->
-                    var score = 0
-                    if (playlist.genre.equals(currentPlaylist.genre, ignoreCase = true)) score++
-                    if (playlist.mood.equals(currentPlaylist.mood, ignoreCase = true)) score++
-                    if (playlist.weather.equals(currentPlaylist.weather, ignoreCase = true)) score++
-                    if (playlist.location.equals(currentPlaylist.location, ignoreCase = true)) score++
-                    Pair(playlist, score)
-                }
-                .sortedByDescending { it.second }
-                .take(3)
-                .map { it.first }
-
-            _similarPlaylists.value = similar
+            _similarPlaylists.value = RecommendationScorer.rankSimilarPlaylists(
+                currentPlaylist = currentPlaylist,
+                allPlaylists = allPlaylists,
+                take = 3,
+                injectDiscovery = true
+            )
         } catch (_: Exception) {
+            _similarPlaylists.value = emptyList()
         }
     }
 

@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.emirgasic.forecastfm.core.datastore.TokenManager
 import com.emirgasic.forecastfm.data.local.datastore.WeatherCacheManager
-import com.emirgasic.forecastfm.data.model.Outfit
 import com.emirgasic.forecastfm.data.model.Style
 import com.emirgasic.forecastfm.data.model.WeatherCondition
 import com.emirgasic.forecastfm.data.repository.OutfitRepository
@@ -21,8 +20,7 @@ class StyleViewModel(
     private val tokenManager: TokenManager,
     private val outfitRepository: OutfitRepository,
     private val savedOutfitRepository: SavedOutfitRepository,
-    private val weatherCacheManager: WeatherCacheManager
-) : ViewModel() {
+    private val weatherCacheManager: WeatherCacheManager ) : ViewModel() {
 
     private val _style = MutableStateFlow<Style?>(null)
     val style: StateFlow<Style?> = _style.asStateFlow()
