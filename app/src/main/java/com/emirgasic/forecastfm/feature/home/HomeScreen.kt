@@ -1,23 +1,16 @@
 package com.emirgasic.forecastfm.feature.home
 
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -25,21 +18,16 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -53,9 +41,7 @@ import com.emirgasic.forecastfm.core.ui.components.common.SectionTitle
 import com.emirgasic.forecastfm.core.ui.components.common.WeatherCard
 import com.emirgasic.forecastfm.core.ui.components.home.PlaylistCard
 import com.emirgasic.forecastfm.core.ui.modifiers.staggeredFallIn
-import com.emirgasic.forecastfm.data.repository.HomeRepository
 import com.emirgasic.forecastfm.di.ServiceLocator
-import com.emirgasic.forecastfm.feature.map.LocationManager
 import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
 
 @Composable
@@ -75,7 +61,6 @@ fun HomeScreen(
                 return HomeViewModel(
                     tokenManager = tokenManager,
                     onboardingPrefs = OnboardingPreferences(context),
-                    homeRepository = HomeRepository(),
                     locationRepository = ServiceLocator.provideLocationRepository(),
                     weatherRepository = ServiceLocator.provideWeatherRepository(),
                     playlistRepository = ServiceLocator.providePlaylistRepository()
@@ -85,45 +70,6 @@ fun HomeScreen(
     )
 
     val uiState by viewModel.uiState.collectAsState()
-
-    val locationManager = remember { LocationManager(context) }
-
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissions ->
-        val granted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-                permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        if (granted) {
-            viewModel.loadHome(null, null)
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        val fineGranted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.ACCESS_FINE_LOCATION
-        ) == PackageManager.PERMISSION_GRANTED
-        val coarseGranted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.ACCESS_COARSE_LOCATION
-        ) == PackageManager.PERMISSION_GRANTED
-
-        if (fineGranted || coarseGranted) {
-            val location = locationManager.getCurrentLocation()
-            if (location != null) {
-                viewModel.loadHome(location.latitude, location.longitude)
-            } else {
-                viewModel.loadHome(null, null)
-            }
-        } else {
-            permissionLauncher.launch(
-                arrayOf(
-                    Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION
-                )
-            )
-        }
-    }
 
     when (val state = uiState) {
 
@@ -193,29 +139,6 @@ fun HomeScreen(
                 ) {
                     item {
                         Spacer(modifier = Modifier.height(32.dp))
-
-                        Row(
-                            horizontalArrangement = Arrangement.Start,
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .staggeredFallIn(index = 0)
-                        ) {
-                            Text(
-                                text = home.greeting,
-                                color = forecastColors.body,
-                                style = MaterialTheme.typography.titleSmall
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Icon(
-                                painter = painterResource(home.weather.icon),
-                                contentDescription = "${home.weather.condition} weather",
-                                tint = forecastColors.accent,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
 
                         Text(
                             text = home.weather.location,

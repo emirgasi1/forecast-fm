@@ -1,7 +1,5 @@
 package com.emirgasic.forecastfm.feature.weather
 
-import android.Manifest
-import android.content.pm.PackageManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -21,7 +19,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,10 +27,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.emirgasic.forecastfm.core.ui.components.common.LoadingScreen
@@ -41,35 +38,26 @@ import com.emirgasic.forecastfm.core.ui.components.common.SectionTitle
 import com.emirgasic.forecastfm.core.ui.components.weather.CurrentWeatherCard
 import com.emirgasic.forecastfm.core.ui.components.weather.ForecastRowItem
 import com.emirgasic.forecastfm.core.ui.components.weather.WeatherDetailsCard
-import com.emirgasic.forecastfm.data.recommender.HomeRecommender
-import com.emirgasic.forecastfm.data.repository.LocationRepository
-import com.emirgasic.forecastfm.data.repository.WeatherRepository
-import com.emirgasic.forecastfm.feature.map.LocationManager
+import com.emirgasic.forecastfm.di.ServiceLocator
 import com.emirgasic.forecastfm.network.location.LocationResponse
 import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
-import kotlinx.coroutines.flow.first
-import com.emirgasic.forecastfm.di.ServiceLocator
 
 @Composable
 fun WeatherScreen(
     navController: NavController,
     modifier: Modifier = Modifier,
     viewModel: WeatherViewModel = viewModel(
-        factory = object : androidx.lifecycle.ViewModelProvider.Factory {
-            override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
+        factory = object : ViewModelProvider.Factory {
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 @Suppress("UNCHECKED_CAST")
                 return WeatherViewModel(
-                    repository = ServiceLocator.provideWeatherRepository()
+                    repository = ServiceLocator.provideWeatherRepository(),
+                    locationRepository = ServiceLocator.provideLocationRepository()
                 ) as T
             }
         }
     )
 ) {
-    val context = LocalContext.current
-
-    val locationRepository = remember { ServiceLocator.provideLocationRepository() }
-    val locationManager = remember { LocationManager(context) }
-
     var location by remember { mutableStateOf<LocationResponse?>(null) }
 
     val weather by viewModel.weather.collectAsState()
@@ -78,41 +66,6 @@ fun WeatherScreen(
     val uiState by viewModel.uiState.collectAsState()
 
     val forecastColors = LocalForecastColors.current
-
-    LaunchedEffect(Unit) {
-        val fineGranted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.ACCESS_FINE_LOCATION
-        ) == PackageManager.PERMISSION_GRANTED
-        val coarseGranted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.ACCESS_COARSE_LOCATION
-        ) == PackageManager.PERMISSION_GRANTED
-
-        val locations = locationRepository.getLocalLocations().first()
-        if (locations.isEmpty()) return@LaunchedEffect
-
-        location = if (fineGranted || coarseGranted) {
-            val userLoc = locationManager.getCurrentLocation()
-            HomeRecommender.pickNearestLocation(
-                locations = locations,
-                userLat = userLoc?.latitude,
-                userLng = userLoc?.longitude
-            )
-        } else {
-            locations.firstOrNull()
-        }
-    }
-
-    LaunchedEffect(location) {
-        location?.let {
-            viewModel.loadWeather(
-                location = it.name,
-                latitude = it.latitude,
-                longitude = it.longitude
-            )
-        }
-    }
 
     Box(
         modifier = modifier

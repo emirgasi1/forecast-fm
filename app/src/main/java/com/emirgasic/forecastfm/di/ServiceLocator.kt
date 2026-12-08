@@ -26,6 +26,7 @@ object ServiceLocator {
     private var locationRepository: LocationRepository? = null
     private var placeRepository: PlaceRepository? = null
     private var weatherRepository: WeatherRepository? = null
+    private var weatherCacheManager: WeatherCacheManager? = null
 
     fun init(context: Context) {
         appContext = context.applicationContext
@@ -78,10 +79,12 @@ object ServiceLocator {
         return MusicHistoryRepository(database!!.musicHistoryDao())
     }
 
+
+
     fun provideWeatherRepository(): WeatherRepository {
         return weatherRepository ?: WeatherRepository(
             weatherApi = WeatherApi(),
-            cacheManager = WeatherCacheManager(appContext!!) // 👈 Inject Cache
+            cacheManager = provideWeatherCacheManager()
         ).also { weatherRepository = it }
     }
 
@@ -93,7 +96,9 @@ object ServiceLocator {
     }
 
     fun provideWeatherCacheManager(): WeatherCacheManager {
-        return WeatherCacheManager(appContext!!)
+        return weatherCacheManager ?: WeatherCacheManager(appContext!!).also {
+            weatherCacheManager = it
+        }
     }
 
     fun provideOutfitRepository(): OutfitRepository {

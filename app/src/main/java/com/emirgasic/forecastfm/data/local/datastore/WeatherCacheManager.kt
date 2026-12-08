@@ -28,8 +28,7 @@ class WeatherCacheManager(private val context: Context) {
                 prefs[WEATHER_JSON_KEY] = jsonString
                 prefs[WEATHER_TIMESTAMP_KEY] = System.currentTimeMillis()
             }
-        } catch (e: Exception) {
-            // Silent failure
+        } catch (_: Exception) {
         }
     }
 
@@ -39,26 +38,23 @@ class WeatherCacheManager(private val context: Context) {
             val jsonString = prefs[WEATHER_JSON_KEY] ?: return null
             val timestamp = prefs[WEATHER_TIMESTAMP_KEY] ?: 0L
 
-            // Check if cache is expired
             val isExpired = (System.currentTimeMillis() - timestamp) > CACHE_EXPIRY_MS
-
             if (isExpired) {
-                null // Force a network fetch
+                null
             } else {
                 json.decodeFromString(WeatherData.serializer(), jsonString)
             }
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             null
         }
     }
 
-    // Fallback for offline
     suspend fun getLastKnownWeatherData(): WeatherData? {
         return try {
             val prefs = context.weatherDataStore.data.first()
             val jsonString = prefs[WEATHER_JSON_KEY] ?: return null
             json.decodeFromString(WeatherData.serializer(), jsonString)
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             null
         }
     }

@@ -98,7 +98,10 @@ fun MapScreen(
         factory = object : androidx.lifecycle.ViewModelProvider.Factory {
             override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
                 @Suppress("UNCHECKED_CAST")
-                return WeatherViewModel(repository = ServiceLocator.provideWeatherRepository()) as T
+                return WeatherViewModel(
+                    repository = ServiceLocator.provideWeatherRepository(),
+                    locationRepository = ServiceLocator.provideLocationRepository()
+                ) as T
             }
         }
     )

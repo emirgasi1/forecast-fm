@@ -6,5 +6,6 @@ import kotlinx.serialization.Serializable
 data class Forecast(
     val time: String,
     val icon: Int,
-    val temperature: String
+    val temperature: String,
+    val condition: String=""
 )

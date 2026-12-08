@@ -83,7 +83,8 @@ fun PlaylistScreen(
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 @Suppress("UNCHECKED_CAST")
                 return WeatherViewModel(
-                    repository = WeatherRepository(WeatherApi())
+                    repository = ServiceLocator.provideWeatherRepository(),
+                    locationRepository = ServiceLocator.provideLocationRepository()
                 ) as T
             }
         }
