@@ -7,6 +7,7 @@ import com.emirgasic.forecastfm.core.onboarding.OnboardingPreferences
 import com.emirgasic.forecastfm.data.model.MusicHistory
 import com.emirgasic.forecastfm.data.model.Playlist
 import com.emirgasic.forecastfm.data.model.Weather
+import com.emirgasic.forecastfm.data.recommender.HomeRecommender
 import com.emirgasic.forecastfm.data.recommender.RecommendationScorer
 import com.emirgasic.forecastfm.data.repository.LocationRepository
 import com.emirgasic.forecastfm.data.repository.MusicHistoryRepository
@@ -72,67 +73,98 @@ class MusicViewModel(
     private val userMoods = MutableStateFlow<Set<String>>(emptySet())
     private val userWeather = MutableStateFlow<Set<String>>(emptySet())
 
+    private var hasLoadedInitialData = false
+
     init {
-        // 👈 Observe Room for Playlists instantly
         playlistRepository.getLocalPlaylists()
             .onEach { localPlaylists ->
                 _playlists.value = localPlaylists
             }
             .launchIn(viewModelScope)
 
-        // 👈 Observe Room for Music History instantly
         musicHistoryRepository.getLocalHistory()
             .onEach { localHistory ->
                 _musicHistory.value = localHistory
             }
             .launchIn(viewModelScope)
+
+        loadInitialData()
+    }
+
+    fun loadInitialData(forceRefresh: Boolean = false) {
+        if (hasLoadedInitialData && !forceRefresh) return
+        hasLoadedInitialData = true
+
+        viewModelScope.launch {
+            loadUserPreferencesInternal()
+            loadPlaylistsInternal(forceRefresh = forceRefresh)
+            loadFavoritePlaylistsInternal()
+            loadMusicHistoryInternal()
+        }
     }
 
     fun loadUserPreferences() {
         viewModelScope.launch {
-            userGenres.value = onboardingPrefs.musicGenres.first()
-            userMoods.value = onboardingPrefs.moods.first()
-            userWeather.value = onboardingPrefs.weatherPrefs.first()
+            loadUserPreferencesInternal()
         }
     }
 
-    fun loadPlaylists() {
+    private suspend fun loadUserPreferencesInternal() {
+        try {
+            userGenres.value = onboardingPrefs.musicGenres.first()
+            userMoods.value = onboardingPrefs.moods.first()
+            userWeather.value = onboardingPrefs.weatherPrefs.first()
+        } catch (_: Exception) {
+        }
+    }
+
+    fun loadPlaylists(forceRefresh: Boolean = false) {
         viewModelScope.launch {
+            loadPlaylistsInternal(forceRefresh = forceRefresh)
+        }
+    }
+
+    private suspend fun loadPlaylistsInternal(forceRefresh: Boolean = false) {
+        try {
+            val locations = locationRepository.getLocalLocations().first()
+            val location = HomeRecommender.pickNearestLocation(
+                locations = locations,
+                userLat = null,
+                userLng = null
+            )
+
             try {
-                val locations = locationRepository.getLocalLocations().first()
-                val location = locations.firstOrNull() ?: return@launch
-
-                // Try to get weather, but don't let it crash the whole flow
-                try {
-                    val weatherData = weatherRepository.getWeather(
-                        location = location.name,
-                        latitude = location.latitude,
-                        longitude = location.longitude
-                    )
-                    _weather.value = weatherData.weather
-                } catch (e: Exception) {
-                    // Offline and no cache: leave weather as null, but still load playlists
-                    android.util.Log.e("MusicDebug", "Weather failed offline", e)
-                }
-
-                // Load playlists from Room
-                playlistRepository.syncPlaylistsFromApi()
-
-            } catch (_: Exception) {
+                val weatherData = weatherRepository.getWeather(
+                    location = location.name,
+                    latitude = location.latitude,
+                    longitude = location.longitude,
+                    forceRefresh = forceRefresh,
+                    onlyOnAppLoad = !forceRefresh
+                )
+                _weather.value = weatherData.weather
+            } catch (e: Exception) {
+                android.util.Log.e("MusicDebug", "Weather failed offline", e)
             }
+
+            playlistRepository.syncPlaylistsFromApi()
+        } catch (_: Exception) {
         }
     }
 
     fun loadFavoritePlaylists() {
         viewModelScope.launch {
-            try {
-                val userId = tokenManager.getUserId().first()
-                if (userId != null) {
-                    val favoriteIds = playlistRepository.getFavoritePlaylistIds(userId)
-                    _favoritePlaylistIds.value = favoriteIds.toSet()
-                }
-            } catch (_: Exception) {
+            loadFavoritePlaylistsInternal()
+        }
+    }
+
+    private suspend fun loadFavoritePlaylistsInternal() {
+        try {
+            val userId = tokenManager.getUserId().first()
+            if (userId != null) {
+                val favoriteIds = playlistRepository.getFavoritePlaylistIds(userId)
+                _favoritePlaylistIds.value = favoriteIds.toSet()
             }
+        } catch (_: Exception) {
         }
     }
 
@@ -276,14 +308,17 @@ class MusicViewModel(
 
     fun loadMusicHistory() {
         viewModelScope.launch {
-            try {
-                val userId = tokenManager.getUserId().first()
-                if (userId != null) {
-                    // 👈 Sync API to Room (UI updates automatically via init block)
-                    musicHistoryRepository.syncHistoryFromApi(userId)
-                }
-            } catch (_: Exception) {
+            loadMusicHistoryInternal()
+        }
+    }
+
+    private suspend fun loadMusicHistoryInternal() {
+        try {
+            val userId = tokenManager.getUserId().first()
+            if (userId != null) {
+                musicHistoryRepository.syncHistoryFromApi(userId)
             }
+        } catch (_: Exception) {
         }
     }
 

@@ -1,6 +1,7 @@
 package com.emirgasic.forecastfm.core.ui.components.music
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -42,7 +44,6 @@ fun RecommendedMusicCard(
     onPlayClick: () -> Unit,
     onViewPlaylistClick: (String) -> Unit
 ) {
-
     val forecastColors = LocalForecastColors.current
 
     Card(
@@ -62,7 +63,6 @@ fun RecommendedMusicCard(
             containerColor = forecastColors.card
         )
     ) {
-
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -70,11 +70,11 @@ fun RecommendedMusicCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-
             Box(
                 modifier = Modifier
                     .size(96.dp)
                     .clip(RoundedCornerShape(12.dp))
+                    .background(forecastColors.surface)
                     .border(
                         width = 1.dp,
                         color = forecastColors.border,
@@ -85,14 +85,14 @@ fun RecommendedMusicCard(
                 if (image.isNullOrBlank()) {
                     Icon(
                         painter = painterResource(R.drawable.disc_album),
-                        contentDescription = "Album placeholder",
+                        contentDescription = null,
                         modifier = Modifier.size(52.dp),
-                        tint = forecastColors.muted
+                        tint = forecastColors.body.copy(alpha = 0.72f)
                     )
                 } else {
                     AsyncImage(
                         model = image,
-                        contentDescription = "Album cover",
+                        contentDescription = title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -103,7 +103,6 @@ fun RecommendedMusicCard(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-
                 Text(
                     text = title,
                     maxLines = 1,
@@ -116,7 +115,7 @@ fun RecommendedMusicCard(
                     text = "$genre · $mood",
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    color = forecastColors.muted,
+                    color = forecastColors.body.copy(alpha = 0.78f),
                     style = MaterialTheme.typography.bodySmall
                 )
 
@@ -125,13 +124,13 @@ fun RecommendedMusicCard(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(
-                        modifier = Modifier.clickable { onPlayClick() },
+                        modifier = Modifier.clickable(role = Role.Button) { onPlayClick() },
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_nav_music_solid),
-                            contentDescription = "Play",
+                            contentDescription = null,
                             modifier = Modifier.size(18.dp),
                             tint = forecastColors.primary
                         )
@@ -148,13 +147,13 @@ fun RecommendedMusicCard(
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_nav_feed_outline),
-                            contentDescription = "Likes",
+                            contentDescription = null,
                             modifier = Modifier.size(16.dp),
-                            tint = forecastColors.muted
+                            tint = forecastColors.body.copy(alpha = 0.78f)
                         )
                         Text(
                             text = likes,
-                            color = forecastColors.muted,
+                            color = forecastColors.body.copy(alpha = 0.78f),
                             style = MaterialTheme.typography.labelLarge
                         )
                     }

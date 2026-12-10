@@ -34,7 +34,6 @@ fun PlaylistCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {}
 ) {
-
     val forecastColors = LocalForecastColors.current
 
     Row(
@@ -51,11 +50,9 @@ fun PlaylistCard(
             )
             .clip(MaterialTheme.shapes.medium)
             .background(forecastColors.card)
-
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-
         Text(
             text = title,
             color = forecastColors.title,
@@ -77,7 +74,7 @@ fun PlaylistCard(
 
         Text(
             text = genre,
-            color = forecastColors.muted,
+            color = forecastColors.body.copy(alpha = 0.78f),
             style = MaterialTheme.typography.titleMedium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -90,7 +87,7 @@ fun PlaylistCard(
             painter = painterResource(R.drawable.ic_nav_feed_outline),
             contentDescription = "Likes",
             modifier = Modifier.size(20.dp),
-            tint = forecastColors.muted
+            tint = forecastColors.body.copy(alpha = 0.78f)
         )
 
         Spacer(modifier = Modifier.width(6.dp))

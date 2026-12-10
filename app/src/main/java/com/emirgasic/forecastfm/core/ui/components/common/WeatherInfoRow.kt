@@ -18,17 +18,15 @@ fun WeatherInfoRow(
     value: String,
     modifier: Modifier = Modifier
 ) {
-
     val forecastColors = LocalForecastColors.current
 
     Row(
         modifier = modifier.padding(vertical = 2.dp),
         horizontalArrangement = Arrangement.Start
     ) {
-
         Text(
             text = title,
-            color = forecastColors.muted,
+            color = forecastColors.body.copy(alpha = 0.78f),
             style = MaterialTheme.typography.bodyLarge
         )
 

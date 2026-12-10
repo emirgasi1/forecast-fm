@@ -12,16 +12,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -32,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -52,12 +52,11 @@ import com.emirgasic.forecastfm.core.ui.components.music.RecommendedMusicCard
 import com.emirgasic.forecastfm.core.ui.components.music.playlist.MusicRow
 import com.emirgasic.forecastfm.core.ui.modifiers.staggeredSlideInFromLeft
 import com.emirgasic.forecastfm.core.ui.modifiers.staggeredSlideInFromRight
-import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
 import com.emirgasic.forecastfm.data.repository.UserRepository
 import com.emirgasic.forecastfm.data.repository.YouTubeRepository
 import com.emirgasic.forecastfm.di.ServiceLocator
-import com.emirgasic.forecastfm.network.playlist.PlaylistApi
 import com.emirgasic.forecastfm.network.user.UserApi
+import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
 
 @Composable
 fun MusicScreen(
@@ -71,21 +70,16 @@ fun MusicScreen(
 
     val viewModel: MusicViewModel = viewModel(
         factory = object : ViewModelProvider.Factory {
-            override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 @Suppress("UNCHECKED_CAST")
-                val userApi = UserApi()
-                val userRepository = UserRepository(userApi)
-                val playlistApi = PlaylistApi()
-                val playlistRepository = ServiceLocator.providePlaylistRepository()
-
                 return MusicViewModel(
                     tokenManager = tokenManager,
                     onboardingPrefs = OnboardingPreferences(context),
-                    playlistRepository = playlistRepository,
+                    playlistRepository = ServiceLocator.providePlaylistRepository(),
                     locationRepository = ServiceLocator.provideLocationRepository(),
                     weatherRepository = ServiceLocator.provideWeatherRepository(),
                     musicHistoryRepository = ServiceLocator.provideMusicHistoryRepository(),
-                    userRepository = userRepository,
+                    userRepository = UserRepository(UserApi()),
                     youTubeRepository = YouTubeRepository()
                 ) as T
             }
@@ -104,14 +98,6 @@ fun MusicScreen(
     val musicHistory by viewModel.musicHistory.collectAsState()
     val lastPlayed = musicHistory.firstOrNull()?.title ?: "No history"
 
-    LaunchedEffect(Unit) {
-        viewModel.loadUserPreferences()
-        kotlinx.coroutines.delay(300)
-        viewModel.loadPlaylists()
-        viewModel.loadFavoritePlaylists()
-        viewModel.loadMusicHistory()
-    }
-
     val initialDirection = remember { TabTransitionState.direction }
     val slideModifier: (Int) -> Modifier = { index ->
         if (initialDirection == 1) Modifier.staggeredSlideInFromRight(index)
@@ -121,8 +107,8 @@ fun MusicScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(top = 20.dp, start = 10.dp, bottom = 10.dp, end = 10.dp)
+            .background(forecastColors.background)
+            .padding(top = 20.dp, start = 10.dp, end = 10.dp)
     ) {
         Column(
             modifier = Modifier.fillMaxSize()
@@ -131,7 +117,7 @@ fun MusicScreen(
                 ScreenTitle(title = "Music")
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
             Box(modifier = slideModifier(1)) {
                 SearchField(
@@ -147,69 +133,96 @@ fun MusicScreen(
                         .fillMaxWidth()
                         .padding(top = 8.dp)
                         .zIndex(10f)
-                        .shadow(elevation = 4.dp, shape = RoundedCornerShape(8.dp))
+                        .shadow(
+                            elevation = 4.dp,
+                            shape = RoundedCornerShape(10.dp),
+                            ambientColor = forecastColors.shadow.copy(alpha = 0.25f),
+                            spotColor = forecastColors.shadow.copy(alpha = 0.4f)
+                        )
                         .border(
                             width = 1.dp,
                             color = forecastColors.border,
-                            shape = RoundedCornerShape(8.dp)
+                            shape = RoundedCornerShape(10.dp)
                         )
-                        .background(forecastColors.card)
+                        .background(
+                            color = forecastColors.surface,
+                            shape = RoundedCornerShape(10.dp)
+                        )
                 ) {
-                    if (isLoading) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(32.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            LoadingScreen()
+                    when {
+                        isLoading -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(32.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                LoadingScreen()
+                            }
                         }
-                    } else if (error != null) {
-                        Text(
-                            text = "Error: $error",
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(16.dp)
-                        )
-                    } else if (tracks.isEmpty()) {
-                        Text(
-                            text = "No results found for '$search'",
-                            color = forecastColors.muted,
-                            modifier = Modifier.padding(16.dp)
-                        )
-                    } else {
-                        LazyColumn(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(350.dp)
-                        ) {
-                            items(tracks) { video ->
-                                MusicRow(
-                                    title = video.snippet?.title ?: "Unknown",
-                                    artist = video.snippet?.channelTitle ?: "Unknown Artist",
-                                    duration = 0,
-                                    image = video.snippet?.thumbnails?.high?.url
-                                        ?: video.snippet?.thumbnails?.medium?.url
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                HorizontalDivider(color = forecastColors.border.copy(alpha = 0.3f))
-                                Spacer(modifier = Modifier.height(8.dp))
+
+                        error != null -> {
+                            Text(
+                                text = error ?: "Unable to load search results",
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(16.dp)
+                            )
+                        }
+
+                        tracks.isEmpty() -> {
+                            Text(
+                                text = "No results found for '$search'",
+                                color = forecastColors.body.copy(alpha = 0.78f),
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(16.dp)
+                            )
+                        }
+
+                        else -> {
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 380.dp),
+                                contentPadding = PaddingValues(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                items(
+                                    items = tracks,
+                                    key = { it.id?.videoId ?: it.hashCode() }
+                                ) { video ->
+                                    MusicRow(
+                                        title = video.snippet?.title ?: "Unknown",
+                                        artist = video.snippet?.channelTitle ?: "Unknown Artist",
+                                        duration = 0,
+                                        image = video.snippet?.thumbnails?.high?.url
+                                            ?: video.snippet?.thumbnails?.medium?.url,
+                                        onClick = {
+                                            val videoId = video.id?.videoId
+                                            if (!videoId.isNullOrBlank()) {
+                                                val intent = Intent(
+                                                    Intent.ACTION_VIEW,
+                                                    Uri.parse("https://www.youtube.com/watch?v=$videoId")
+                                                )
+                                                context.startActivity(intent)
+                                            }
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
                 }
             } else {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
-                    contentPadding = PaddingValues(bottom = 30.dp)
+                    contentPadding = PaddingValues(bottom = 96.dp)
                 ) {
-                    item{
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                    }
                     item {
                         Box(modifier = slideModifier(2)) {
-                            Spacer(modifier = Modifier.height(12.dp))
                             WeatherRecommendationHeader(
                                 title = "Today's Vibe",
                                 subtitle = weather?.let {
@@ -230,11 +243,15 @@ fun MusicScreen(
                                     onPlayClick = { playlist ->
                                         viewModel.openPlaylist(playlist)
                                         playlist.youtubeUrl?.let { url ->
-                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                            context.startActivity(
+                                                Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                                            )
                                         }
                                     },
                                     onClick = { playlist ->
-                                        rootNavController.navigate(Routes.playlistRoute(playlist.id))
+                                        rootNavController.navigate(
+                                            Routes.playlistRoute(playlist.id)
+                                        )
                                     }
                                 )
                             }
@@ -244,7 +261,6 @@ fun MusicScreen(
                     if (trendingPlaylists.isNotEmpty()) {
                         item {
                             Box(modifier = slideModifier(4)) {
-                                Spacer(modifier = Modifier.height(8.dp))
                                 SectionTitle(
                                     title = "Trending",
                                     icon = painterResource(R.drawable.flame)
@@ -255,15 +271,21 @@ fun MusicScreen(
                         item {
                             Box(modifier = slideModifier(5)) {
                                 LazyRow(
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 2.dp)
                                 ) {
-                                    items(trendingPlaylists) { playlist ->
+                                    items(
+                                        items = trendingPlaylists,
+                                        key = { it.id }
+                                    ) { playlist ->
                                         CompactPlaylistCard(
                                             title = playlist.title,
                                             genre = playlist.genre,
                                             image = playlist.albumImageUrl,
                                             onClick = {
-                                                rootNavController.navigate(Routes.playlistRoute(playlist.id))
+                                                rootNavController.navigate(
+                                                    Routes.playlistRoute(playlist.id)
+                                                )
                                             }
                                         )
                                     }
@@ -314,7 +336,9 @@ fun MusicScreen(
                                     onPlayClick = {
                                         viewModel.openPlaylist(playlist)
                                         playlist.youtubeUrl?.let { url ->
-                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                            context.startActivity(
+                                                Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                                            )
                                         }
                                     },
                                     onViewPlaylistClick = { id ->

@@ -27,7 +27,7 @@ fun WeatherCard(
     modifier: Modifier = Modifier
 ) {
     val forecastColors = LocalForecastColors.current
-    val formattedWind = rememberFormattedWind(wind)
+    val formattedWind = formatWindSpeed(wind)
 
     Card(
         modifier = modifier
@@ -58,7 +58,7 @@ fun WeatherCard(
         ) {
             Text(
                 text = "Weather Forecast",
-                color = forecastColors.body.copy(alpha = 0.82f),
+                color = forecastColors.body.copy(alpha = 0.85f),
                 style = MaterialTheme.typography.titleMedium
             )
 
@@ -96,7 +96,7 @@ fun WeatherCard(
     }
 }
 
-private fun rememberFormattedWind(rawWind: String): String {
+private fun formatWindSpeed(rawWind: String): String {
     val trimmed = rawWind.trim()
     val match = Regex("""^([-+]?\d+(?:[.,]\d+)?)\s*(.*)$""").matchEntire(trimmed) ?: return trimmed
     val number = match.groupValues[1].replace(',', '.').toDoubleOrNull() ?: return trimmed

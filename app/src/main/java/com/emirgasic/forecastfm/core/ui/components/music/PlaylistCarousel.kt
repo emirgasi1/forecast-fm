@@ -1,6 +1,5 @@
 package com.emirgasic.forecastfm.core.ui.components.music
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -8,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,7 +23,6 @@ fun PlaylistCarousel(
     onClick: (Playlist) -> Unit,
     modifier: Modifier = Modifier
 ) {
-
     if (playlists.isEmpty()) return
 
     val pagerState = rememberPagerState(pageCount = { playlists.size })
@@ -34,7 +31,6 @@ fun PlaylistCarousel(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-
         HorizontalPager(
             state = pagerState,
             contentPadding = PaddingValues(horizontal = 0.dp),
@@ -60,7 +56,7 @@ fun PlaylistCarousel(
 
         PagerIndicator(
             pageCount = playlists.size,
-            currentPage = pagerState.currentPage
+            currentPage = pagerState.currentPage.coerceIn(0, playlists.lastIndex)
         )
     }
 }

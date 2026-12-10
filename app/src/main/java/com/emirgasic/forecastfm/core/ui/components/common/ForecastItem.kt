@@ -10,7 +10,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
 
@@ -31,19 +33,25 @@ fun ForecastItem(
         Image(
             painter = painterResource(icon),
             contentDescription = "$day forecast",
-            modifier = Modifier.size(30.dp)
+            modifier = Modifier.size(30.dp),
+            colorFilter = ColorFilter.tint(forecastColors.title)
         )
 
         Text(
             text = day,
             color = forecastColors.body,
-            style = MaterialTheme.typography.titleMedium
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
         )
 
         Text(
             text = temperature,
             color = forecastColors.title,
-            style = MaterialTheme.typography.titleLarge
+            style = MaterialTheme.typography.titleLarge,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }

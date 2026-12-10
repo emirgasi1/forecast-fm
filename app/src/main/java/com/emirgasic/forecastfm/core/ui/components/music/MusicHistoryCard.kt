@@ -1,7 +1,6 @@
 package com.emirgasic.forecastfm.core.ui.components.music
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,7 +24,6 @@ fun MusicHistoryCard(
     onClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-
     val forecastColors = LocalForecastColors.current
 
     Card(
@@ -46,27 +44,21 @@ fun MusicHistoryCard(
         colors = CardDefaults.cardColors(
             containerColor = forecastColors.card
         ),
-        onClick = {
-            onClick()
-        }
+        onClick = onClick
     ) {
-
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(forecastColors.card)
                 .padding(16.dp)
         ) {
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-
                 Text(
                     text = "Last Played:",
-                    color = forecastColors.muted,
+                    color = forecastColors.body.copy(alpha = 0.78f),
                     style = MaterialTheme.typography.titleMedium
                 )
 

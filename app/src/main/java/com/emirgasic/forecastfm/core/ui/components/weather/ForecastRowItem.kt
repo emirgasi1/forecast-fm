@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.unit.dp
 import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
@@ -61,6 +62,7 @@ fun ForecastRowItem(
             Image(
                 painter = icon,
                 contentDescription = null,
+                colorFilter = ColorFilter.tint(forecastColors.title),
                 modifier = Modifier.size(30.dp)
             )
 

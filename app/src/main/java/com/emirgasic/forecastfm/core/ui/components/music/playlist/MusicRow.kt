@@ -40,21 +40,20 @@ fun MusicRow(
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {}
 ) {
-
     val forecastColors = LocalForecastColors.current
 
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .pressScale {
-                onClick()
-            }
             .shadow(
                 elevation = 3.dp,
                 shape = MaterialTheme.shapes.medium,
                 ambientColor = forecastColors.shadow.copy(alpha = 0.25f),
                 spotColor = forecastColors.shadow.copy(alpha = 0.4f)
-            ),
+            )
+            .pressScale {
+                onClick()
+            },
         shape = MaterialTheme.shapes.medium,
         border = BorderStroke(1.dp, forecastColors.border),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -62,7 +61,6 @@ fun MusicRow(
             containerColor = forecastColors.card
         )
     ) {
-
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -70,7 +68,6 @@ fun MusicRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-
             Box(
                 modifier = Modifier
                     .size(48.dp)
@@ -83,7 +80,7 @@ fun MusicRow(
                         painter = painterResource(R.drawable.disc_album),
                         contentDescription = null,
                         modifier = Modifier.size(26.dp),
-                        tint = forecastColors.muted
+                        tint = forecastColors.body.copy(alpha = 0.78f)
                     )
                 } else {
                     AsyncImage(
@@ -99,7 +96,6 @@ fun MusicRow(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
@@ -111,17 +107,19 @@ fun MusicRow(
                 Text(
                     text = artist,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = forecastColors.muted,
+                    color = forecastColors.body.copy(alpha = 0.78f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
 
-            Text(
-                text = formatDuration(duration),
-                style = MaterialTheme.typography.bodyMedium,
-                color = forecastColors.muted
-            )
+            if (duration > 0) {
+                Text(
+                    text = formatDuration(duration),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = forecastColors.body.copy(alpha = 0.78f)
+                )
+            }
         }
     }
 }
