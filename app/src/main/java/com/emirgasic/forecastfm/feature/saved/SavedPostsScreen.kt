@@ -108,12 +108,10 @@ fun SavedPostsScreen(
                             playlist = "No playlist",
                             caption = post.caption ?: "",
                             likes = "0",
-                            comments = "0",
                             isLiked = false,
                             isSaved = true,
                             onLikeClick = {},
-                            onCommentClick = { navController.navigate(Routes.commentsRoute(post.id)) },
-                            onSaveClick = { viewModel.unsavePost(post.id) }
+                             onSaveClick = { viewModel.unsavePost(post.id) }
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                     }

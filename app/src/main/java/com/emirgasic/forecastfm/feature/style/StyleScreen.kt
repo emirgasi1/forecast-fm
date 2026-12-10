@@ -6,10 +6,9 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.pager.VerticalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,6 +24,8 @@ import com.emirgasic.forecastfm.core.navigation.Routes
 import com.emirgasic.forecastfm.core.ui.components.common.LoadingScreen
 import com.emirgasic.forecastfm.core.ui.components.common.ScreenTitle
 import com.emirgasic.forecastfm.core.ui.components.style.HeroOutfitCard
+import com.emirgasic.forecastfm.core.ui.components.style.SwipeableOutfitCard
+import com.emirgasic.forecastfm.data.model.WeatherCondition
 import com.emirgasic.forecastfm.di.ServiceLocator
 import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
 import kotlinx.coroutines.launch
@@ -69,7 +70,7 @@ fun StyleScreen(
     }
 
     val topBarAlpha = remember { Animatable(0f) }
-    val pagerOffset = remember { Animatable(-1500f) }
+    val deckOffset = remember { Animatable(-1500f) }
 
     LaunchedEffect(style) {
         if (style != null) {
@@ -79,7 +80,7 @@ fun StyleScreen(
                     animationSpec = tween(durationMillis = 400)
                 )
             }
-            pagerOffset.animateTo(
+            deckOffset.animateTo(
                 targetValue = 0f,
                 animationSpec = spring(
                     dampingRatio = Spring.DampingRatioMediumBouncy,
@@ -92,13 +93,13 @@ fun StyleScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(forecastColors.background)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 20.dp, start = 16.dp, end = 16.dp)
-                .zIndex(1f)
+                .zIndex(2f)
                 .graphicsLayer { alpha = topBarAlpha.value },
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -124,62 +125,178 @@ fun StyleScreen(
             }
             error != null -> {
                 Column(
-                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Text("Couldn't load outfits", color = forecastColors.title, style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        text = "Couldn't load outfits",
+                        color = forecastColors.title,
+                        style = MaterialTheme.typography.titleLarge
+                    )
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text(error ?: "", color = forecastColors.muted, style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        text = error ?: "",
+                        color = forecastColors.muted,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                     Spacer(modifier = Modifier.height(16.dp))
-                    Button(onClick = { viewModel.loadStyle() }) { Text("Retry") }
+                    Button(
+                        onClick = { viewModel.loadStyle() },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = forecastColors.primary,
+                            contentColor = MaterialTheme.colorScheme.background
+                        )
+                    ) {
+                        Text("Retry")
+                    }
                 }
             }
             style != null -> {
                 val allOutfits = style!!.outfits
-
-                if (allOutfits.isEmpty()) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("No outfits available", color = forecastColors.muted)
-                    }
-                } else {
+                val sortedOutfits = remember(allOutfits, currentCondition) {
                     val currentBucketOutfits = allOutfits.filter {
-                        com.emirgasic.forecastfm.data.model.WeatherCondition.from(it.weatherCondition).bucket == currentCondition.bucket
+                        WeatherCondition.from(it.weatherCondition).bucket == currentCondition.bucket
                     }
                     val otherOutfits = allOutfits.filter {
-                        com.emirgasic.forecastfm.data.model.WeatherCondition.from(it.weatherCondition).bucket != currentCondition.bucket
+                        WeatherCondition.from(it.weatherCondition).bucket != currentCondition.bucket
                     }
+                    currentBucketOutfits + otherOutfits
+                }
 
-                    val sortedOutfits = currentBucketOutfits + otherOutfits
-                    val pagerState = rememberPagerState(pageCount = { sortedOutfits.size })
+                var currentIndex by remember(sortedOutfits) { mutableIntStateOf(0) }
+                var topDragProgress by remember { mutableFloatStateOf(0f) }
 
-                    VerticalPager(
-                        state = pagerState,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer { translationY = pagerOffset.value }, // Apply Drop
-                        contentPadding = PaddingValues(top = 80.dp, bottom = 24.dp),
-                        pageSpacing = 16.dp
-                    ) { page ->
-                        val outfit = sortedOutfits[page]
-                        val isSaved = outfit.id in savedOutfitIds
-
-                        HeroOutfitCard(
-                            imageUrl = outfit.imageUrl,
-                            title = outfit.title,
-                            weatherCondition = outfit.weatherCondition,
-                            season = outfit.season,
-                            likes = outfit.likes,
-                            storeName = outfit.storeName,
-                            storeAddress = outfit.storeAddress,
-                            price = outfit.price,
-                            isSaved = isSaved,
-                            onLikeClick = { viewModel.toggleSaveOutfit(outfit.id) },
-                            onClick = { navController.navigate(Routes.styleDetailRoute(outfit.id)) },
+                when {
+                    sortedOutfits.isEmpty() -> {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("No outfits available", color = forecastColors.muted)
+                        }
+                    }
+                    currentIndex >= sortedOutfits.size -> {
+                        Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(horizontal = 16.dp)
+                                .padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = "You've seen all outfits",
+                                color = forecastColors.title,
+                                style = MaterialTheme.typography.titleLarge
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "Swipe deck again or add a new style.",
+                                color = forecastColors.muted,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Button(
+                                onClick = {
+                                    topDragProgress = 0f
+                                    currentIndex = 0
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = forecastColors.primary,
+                                    contentColor = MaterialTheme.colorScheme.background
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Review Again")
+                            }
+                        }
+                    }
+                    else -> {
+                        val visibleCards = sortedOutfits.subList(
+                            currentIndex,
+                            minOf(currentIndex + 2, sortedOutfits.size)
                         )
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(top = 80.dp, bottom = 92.dp, start = 16.dp, end = 16.dp)
+                                .graphicsLayer { translationY = deckOffset.value },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            // Draw back card first so top card sits on top
+                            visibleCards.asReversed().forEachIndexed { reversedIdx, outfit ->
+                                val stackDepth = visibleCards.lastIndex - reversedIdx
+                                val isTopCard = stackDepth == 0
+
+                                key(outfit.id) {
+                                    if (isTopCard) {
+                                        SwipeableOutfitCard(
+                                            onSwipeLeft = {
+                                                topDragProgress = 0f
+                                                currentIndex++
+                                            },
+                                            onSwipeRight = {
+                                                if (outfit.id !in savedOutfitIds) {
+                                                    viewModel.toggleSaveOutfit(outfit.id)
+                                                }
+                                                topDragProgress = 0f
+                                                currentIndex++
+                                            },
+                                            onDragProgressChanged = { progress ->
+                                                topDragProgress = progress
+                                            },
+                                            modifier = Modifier.fillMaxSize()
+                                        ) {
+                                            HeroOutfitCard(
+                                                imageUrl = outfit.imageUrl,
+                                                title = outfit.title,
+                                                weatherCondition = outfit.weatherCondition,
+                                                season = outfit.season,
+                                                likes = outfit.likes,
+                                                storeName = outfit.storeName,
+                                                storeAddress = outfit.storeAddress,
+                                                price = outfit.price,
+                                                onClick = {
+                                                    navController.navigate(Routes.styleDetailRoute(outfit.id))
+                                                },
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        }
+                                    } else {
+                                        val backScale = 0.94f + (0.06f * topDragProgress)
+                                        val backOffsetY = 14f * (1f - topDragProgress)
+
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .graphicsLayer {
+                                                    scaleX = backScale
+                                                    scaleY = backScale
+                                                    translationY = backOffsetY
+                                                }
+                                        ) {
+                                            HeroOutfitCard(
+                                                imageUrl = outfit.imageUrl,
+                                                title = outfit.title,
+                                                weatherCondition = outfit.weatherCondition,
+                                                season = outfit.season,
+                                                likes = outfit.likes,
+                                                storeName = outfit.storeName,
+                                                storeAddress = outfit.storeAddress,
+                                                price = outfit.price,
+                                                onClick = {},
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

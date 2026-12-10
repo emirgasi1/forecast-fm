@@ -9,10 +9,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,7 +37,6 @@ import androidx.navigation.NavController
 import com.emirgasic.forecastfm.ForecastFmApp
 import com.emirgasic.forecastfm.R
 import com.emirgasic.forecastfm.core.datastore.TokenManager
-import com.emirgasic.forecastfm.core.navigation.Routes
 import com.emirgasic.forecastfm.core.navigation.TabTransitionState
 import com.emirgasic.forecastfm.core.ui.components.common.LoadingScreen
 import com.emirgasic.forecastfm.core.ui.components.common.SectionTitle
@@ -44,14 +47,13 @@ import com.emirgasic.forecastfm.core.ui.modifiers.staggeredSlideInFromRight
 import com.emirgasic.forecastfm.data.repository.CommentRepository
 import com.emirgasic.forecastfm.data.repository.FeedRepository
 import com.emirgasic.forecastfm.data.repository.LikeRepository
-import com.emirgasic.forecastfm.data.repository.PlaylistRepository
 import com.emirgasic.forecastfm.data.repository.PostRepository
 import com.emirgasic.forecastfm.data.repository.UserRepository
 import com.emirgasic.forecastfm.di.ServiceLocator
 import com.emirgasic.forecastfm.network.comment.CommentApi
-import com.emirgasic.forecastfm.network.playlist.PlaylistApi
 import com.emirgasic.forecastfm.network.post.PostApi
 import com.emirgasic.forecastfm.network.user.UserApi
+import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
 import kotlinx.coroutines.delay
 
 @Composable
@@ -63,6 +65,7 @@ fun FeedScreen(
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as ForecastFmApp
+    val forecastColors = LocalForecastColors.current
 
     val viewModel: FeedViewModel = viewModel(
         factory = object : ViewModelProvider.Factory {
@@ -72,8 +75,8 @@ fun FeedScreen(
                 val userRepository = UserRepository(userApi)
                 val postApi = PostApi()
                 val postRepository = PostRepository(postApi)
-                val playlistApi = PlaylistApi()
                 val playlistRepository = ServiceLocator.providePlaylistRepository()
+
                 val commentApi = CommentApi()
                 val commentRepository = CommentRepository(commentApi, userRepository)
 
@@ -99,15 +102,23 @@ fun FeedScreen(
     val uiState by viewModel.uiState.collectAsState()
     val likedPosts by viewModel.likedPosts.collectAsState()
     val savedPosts by viewModel.savedPosts.collectAsState()
+    val isLoadingMore by viewModel.isLoadingMore.collectAsState()
+
+    val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(Unit) {
         viewModel.loadFeed()
     }
 
+    LaunchedEffect(Unit) {
+        viewModel.events.collect { message ->
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
     var showSaveSheet by remember { mutableStateOf(false) }
     var selectedPostId by remember { mutableStateOf<String?>(null) }
 
-    // Prevent enter animations from re-triggering when like/save state changes
     var hasPlayedEnterAnim by remember { mutableStateOf(false) }
     LaunchedEffect(uiState) {
         if (uiState is FeedUiState.Success && !hasPlayedEnterAnim) {
@@ -128,7 +139,7 @@ fun FeedScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(forecastColors.background)
             .padding(
                 top = 20.dp,
                 start = 8.dp,
@@ -138,11 +149,10 @@ fun FeedScreen(
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(28.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.Start
         ) {
             item {
-                // Only apply slide modifier during initial enter
                 Box(modifier = if (!hasPlayedEnterAnim) slideModifier(0) else Modifier) {
                     SectionTitle(title = "Feed")
                 }
@@ -156,11 +166,14 @@ fun FeedScreen(
                 }
 
                 is FeedUiState.Success -> {
-                    // Added stable post.id key and disabled re-animation after initial load
                     itemsIndexed(
                         items = state.posts,
                         key = { _, post -> post.id }
                     ) { index, post ->
+                        LaunchedEffect(index) {
+                            viewModel.onCardVisible(index)
+                        }
+
                         val isLiked = post.id in likedPosts
                         val isSaved = post.id in savedPosts
                         val itemModifier = if (!hasPlayedEnterAnim) slideModifier(index + 1) else Modifier
@@ -178,15 +191,11 @@ fun FeedScreen(
                                 playlist = post.playlist?.title ?: "No playlist",
                                 caption = post.caption,
                                 likes = post.likes.toString(),
-                                comments = post.comments.toString(),
                                 outfitTitle = post.outfitTitle,
                                 isLiked = isLiked,
                                 isSaved = isSaved,
                                 onLikeClick = {
                                     viewModel.toggleLike(post.id)
-                                },
-                                onCommentClick = {
-                                    rootNavController.navigate(Routes.commentsRoute(post.id))
                                 },
                                 onSaveClick = {
                                     selectedPostId = post.id
@@ -194,6 +203,27 @@ fun FeedScreen(
                                 }
                             )
                         }
+                    }
+
+                    if (isLoadingMore) {
+                        item(key = "feed_loading_more") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(24.dp),
+                                    color = forecastColors.primary,
+                                    strokeWidth = 2.5.dp
+                                )
+                            }
+                        }
+                    }
+
+                    item(key = "feed_bottom_spacer") {
+                        Spacer(modifier = Modifier.height(76.dp))
                     }
                 }
 
@@ -205,9 +235,9 @@ fun FeedScreen(
                                 .padding(24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text(text = "Couldn't load feed")
+                            Text(text = "Couldn't load feed", color = forecastColors.title)
                             Spacer(modifier = Modifier.height(8.dp))
-                            Text(text = state.message)
+                            Text(text = state.message, color = forecastColors.muted)
                             Spacer(modifier = Modifier.height(16.dp))
                             Button(onClick = { viewModel.loadFeed() }) {
                                 Text("Retry")
@@ -217,6 +247,13 @@ fun FeedScreen(
                 }
             }
         }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 72.dp)
+        )
 
         if (showSaveSheet && selectedPostId != null) {
             SaveOptionsBottomSheet(

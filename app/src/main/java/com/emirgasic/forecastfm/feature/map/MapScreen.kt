@@ -63,16 +63,13 @@ import com.emirgasic.forecastfm.core.ui.components.map.LocationDropdown
 import com.emirgasic.forecastfm.core.ui.components.map.LocationRecommendationCard
 import com.emirgasic.forecastfm.core.ui.components.place.PlaceCard
 import com.emirgasic.forecastfm.core.ui.modifiers.staggeredFallIn
-import com.emirgasic.forecastfm.data.model.Place
 import com.emirgasic.forecastfm.data.repository.BusStationRepository
 import com.emirgasic.forecastfm.data.repository.LocationRepository
 import com.emirgasic.forecastfm.data.repository.OutfitRepository
 import com.emirgasic.forecastfm.data.repository.PlaceRepository
-import com.emirgasic.forecastfm.data.repository.PlaylistRepository
-import com.emirgasic.forecastfm.data.repository.WeatherRepository
 import com.emirgasic.forecastfm.di.ServiceLocator
 import com.emirgasic.forecastfm.feature.weather.WeatherViewModel
-import com.emirgasic.forecastfm.network.playlist.PlaylistApi
+import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
 import kotlinx.coroutines.launch
 import org.maplibre.compose.camera.CameraAnimation
 import org.maplibre.compose.camera.CameraPosition
@@ -86,7 +83,6 @@ import org.maplibre.compose.sources.GeoJsonData
 import org.maplibre.compose.sources.rememberGeoJsonSource
 import org.maplibre.compose.style.BaseStyle
 import org.maplibre.spatialk.geojson.Position
-import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,8 +91,8 @@ fun MapScreen(
     rootNavController: NavController,
     modifier: Modifier = Modifier,
     weatherViewModel: WeatherViewModel = viewModel(
-        factory = object : androidx.lifecycle.ViewModelProvider.Factory {
-            override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
+        factory = object : ViewModelProvider.Factory {
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 @Suppress("UNCHECKED_CAST")
                 return WeatherViewModel(
                     repository = ServiceLocator.provideWeatherRepository(),
@@ -108,7 +104,7 @@ fun MapScreen(
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as ForecastFmApp
-    val locationDao = app.database.locationDao()
+    val forecastColors = LocalForecastColors.current
 
     val viewModel: MapViewModel = viewModel(
         factory = object : ViewModelProvider.Factory {
@@ -116,7 +112,7 @@ fun MapScreen(
                 @Suppress("UNCHECKED_CAST")
                 return MapViewModel(
                     onboardingPrefs = OnboardingPreferences(context),
-                    locationRepository = LocationRepository(locationDao = locationDao),
+                    locationRepository = LocationRepository(locationDao = app.database.locationDao()),
                     outfitRepository = OutfitRepository(),
                     placeRepository = PlaceRepository(placeDao = app.database.placeDao()),
                     playlistRepository = ServiceLocator.providePlaylistRepository(),
@@ -130,6 +126,7 @@ fun MapScreen(
     val weather by weatherViewModel.weather.collectAsState()
     val selectedTheme by ThemeManager.selectedTheme.collectAsState()
     val coroutineScope = rememberCoroutineScope()
+
     val styleJson = remember(selectedTheme) {
         val resolved = if (selectedTheme == AppTheme.AUTO) ThemeManager.resolveTheme() else selectedTheme
         val resId = when (resolved) {
@@ -163,11 +160,35 @@ fun MapScreen(
 
     var expanded by remember { mutableStateOf(false) }
     var placesExpanded by remember { mutableStateOf(false) }
+    var mapMode by remember { mutableStateOf("USER") }
 
-    val locationNames = locations.take(50).map { it.name }
-    val placeNames = filteredPlaces.take(50).map { it.name }
+    val locationNames = remember(locations) { locations.take(50).map { it.name } }
+    val placeNames = remember(filteredPlaces) { filteredPlaces.take(50).map { it.name } }
 
-    // 1. NEW: rememberMapState with layers inside
+    val userLocationJson = remember(userLocation) {
+        userLocation?.let { loc ->
+            """{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[${loc.longitude},${loc.latitude}]},"properties":{}}]}"""
+        }
+    }
+
+    val markersJson = remember(markers) {
+        if (markers.isEmpty()) {
+            null
+        } else {
+            val features = markers.joinToString(",") { marker ->
+                val safeName = marker.name.replace("\"", "\\\"")
+                """{"type":"Feature","properties":{"id":"${marker.id}","name":"$safeName","type":"${marker.type}"},"geometry":{"type":"Point","coordinates":[${marker.longitude},${marker.latitude}]}}"""
+            }
+            """{"type":"FeatureCollection","features":[$features]}"""
+        }
+    }
+
+    val selectedPlaceJson = remember(selectedPlace) {
+        selectedPlace?.let { place ->
+            """{"type":"FeatureCollection","features":[{"type":"Feature","properties":{},"geometry":{"type":"Point","coordinates":[${place.longitude},${place.latitude}]}}]}"""
+        }
+    }
+
     val mapState = rememberMapState(
         baseStyle = BaseStyle.Json(styleJson),
         initialCameraPosition = CameraPosition(
@@ -175,11 +196,10 @@ fun MapScreen(
             zoom = 12.0
         )
     ) {
-        userLocation?.let { location ->
-            val locationJson = """{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[${location.longitude},${location.latitude}]},"properties":{}}]}"""
+        userLocationJson?.let { locJson ->
             CircleLayer(
                 id = "user-location-marker",
-                source = rememberGeoJsonSource(data = GeoJsonData.JsonString(locationJson)),
+                source = rememberGeoJsonSource(data = GeoJsonData.JsonString(locJson)),
                 radius = const(8.dp),
                 color = const(Color.Blue),
                 strokeWidth = const(3.dp),
@@ -188,18 +208,10 @@ fun MapScreen(
             )
         }
 
-        if (markers.isNotEmpty()) {
-            val markersJson = remember(markers) {
-                val features = markers.joinToString(",") { marker ->
-                    val safeName = marker.name.replace("\"", "\\\"")
-                    """{"type":"Feature","properties":{"id":"${marker.id}","name":"$safeName","type":"${marker.type}"},"geometry":{"type":"Point","coordinates":[${marker.longitude},${marker.latitude}]}}"""
-                }
-                """{"type":"FeatureCollection","features":[$features]}"""
-            }
-
+        markersJson?.let { allJson ->
             CircleLayer(
                 id = "all-markers-layer",
-                source = rememberGeoJsonSource(data = GeoJsonData.JsonString(markersJson)),
+                source = rememberGeoJsonSource(data = GeoJsonData.JsonString(allJson)),
                 radius = const(8.dp),
                 color = const(Color(0xFF9C27B0)),
                 strokeWidth = const(2.dp),
@@ -210,19 +222,20 @@ fun MapScreen(
                     val markerName = props["name"]?.toString()?.removeSurrounding("\"")
                     val markerType = props["type"]?.toString()?.removeSurrounding("\"")
                     if (markerName != null) {
-                        if (markerType == "venue") locations.firstOrNull { it.name == markerName }?.let { viewModel.selectLocation(it) }
-                        else if (markerType == "place") filteredPlaces.firstOrNull { it.name == markerName }?.let { viewModel.selectPlace(it) }
+                        when (markerType) {
+                            "venue" -> locations.firstOrNull { it.name == markerName }?.let { viewModel.selectLocation(it) }
+                            "place" -> filteredPlaces.firstOrNull { it.name == markerName }?.let { viewModel.selectPlace(it) }
+                        }
                     }
                     ClickResult.Pass
                 }
             )
         }
 
-        selectedPlace?.let { place ->
-            val selectedJson = """{"type":"FeatureCollection","features":[{"type":"Feature","properties":{},"geometry":{"type":"Point","coordinates":[${place.longitude},${place.latitude}]}}]}"""
+        selectedPlaceJson?.let { selJson ->
             CircleLayer(
                 id = "selected-marker-layer",
-                source = rememberGeoJsonSource(data = GeoJsonData.JsonString(selectedJson)),
+                source = rememberGeoJsonSource(data = GeoJsonData.JsonString(selJson)),
                 radius = const(14.dp),
                 color = const(Color(0xFFE53935)),
                 strokeWidth = const(3.dp),
@@ -235,94 +248,40 @@ fun MapScreen(
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
-        hasLocationPermission = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true || permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        hasLocationPermission = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+                permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
     }
-    var mapMode by remember { mutableStateOf("USER") }
 
-    // --- ENTRANCE ANIMATION STATES ---
     val mapAlpha = remember { Animatable(0f) }
 
-    LaunchedEffect(Unit) {
-        mapAlpha.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 800, easing = FastOutSlowInEasing)
-        )
-    }
+    MapScreenEffects(
+        mapState = mapState,
+        mapAlpha = mapAlpha,
+        hasLocationPermission = hasLocationPermission,
+        locationPermissionLauncher = locationPermissionLauncher,
+        locationManager = locationManager,
+        viewModel = viewModel,
+        weatherViewModel = weatherViewModel,
+        selectedLocation = selectedLocation,
+        selectedPlace = selectedPlace,
+        weatherCondition = weather?.condition,
+        mapMode = mapMode,
+        onUserLocationUpdated = { userLocation = it }
+    )
 
-    LaunchedEffect(selectedLocation) {
-        selectedLocation?.let { location ->
-            weatherViewModel.loadWeather(
-                location = location.name,
-                latitude = location.latitude,
-                longitude = location.longitude
-            )
-
-            if (mapMode == "NEIGHBORHOOD") {
-                mapState.animateCamera(
-                    update = CameraUpdate(
-                        center = Position(longitude = location.longitude, latitude = location.latitude),
-                        zoom = 14.0
-                    ),
-                    animation = CameraAnimation.Ease.Standard
-                )
-            }
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        viewModel.loadAllPlaces()
-        viewModel.loadBusStations()
-        if (!hasLocationPermission) {
-            locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-        }
-    }
-
-    LaunchedEffect(hasLocationPermission, locations) {
-        if (hasLocationPermission) {
-            val location = locationManager.getCurrentLocation()
-            location?.let {
-                if (it.latitude != 0.0 && it.longitude != 0.0) {
-                    userLocation = it
-
-                    // Keep the recommendation card's weather/location aligned with IRL location while in USER mode
-                    if (mapMode == "USER") {
-                        viewModel.selectNearestLocation(it.latitude, it.longitude)
-                        mapState.animateCamera(
-                            update = CameraUpdate(
-                                center = Position(latitude = it.latitude, longitude = it.longitude),
-                                zoom = 14.0
-                            ),
-                            animation = CameraAnimation.Ease.Standard
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    LaunchedEffect(weather, selectedLocation) {
-        val condition = weather?.condition ?: return@LaunchedEffect
-        val location = selectedLocation ?: return@LaunchedEffect
-        viewModel.loadOutfits(condition)
-        viewModel.loadPlaylistForLocation(location.id, condition)
-    }
-
-    LaunchedEffect(selectedPlace) {
-        selectedPlace?.let { place ->
-            mapState.animateCamera(
-                update = CameraUpdate(
-                    center = Position(longitude = place.longitude, latitude = place.latitude),
-                    zoom = 15.0
-                ),
-                animation = CameraAnimation.Ease.Standard
-            )
-        }
-    }
-
-    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(top = 20.dp, start = 10.dp, bottom = 10.dp, end = 10.dp)) {
-        Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Top, horizontalAlignment = Alignment.Start) {
-
-            // 1. Title Row (staggeredFallIn index 0)
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(forecastColors.background)
+            .padding(top = 20.dp, start = 10.dp, bottom = 10.dp, end = 10.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.Top,
+            horizontalAlignment = Alignment.Start
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -331,28 +290,38 @@ fun MapScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 ScreenTitle(title = "Map")
-                IconButton(onClick = {
-                    mapMode = "USER"
-                    userLocation?.let { location ->
-                        viewModel.selectNearestLocation(location.latitude, location.longitude)
+                IconButton(
+                    onClick = {
+                        mapMode = "USER"
                         coroutineScope.launch {
-                            mapState.animateCamera(
-                                update = CameraUpdate(
-                                    center = Position(longitude = location.longitude, latitude = location.latitude),
-                                    zoom = 14.0
-                                ),
-                                animation = CameraAnimation.Ease.Standard
-                            )
+                            val targetLocation = userLocation ?: if (hasLocationPermission) {
+                                locationManager.getCurrentLocation()?.also { userLocation = it }
+                            } else {
+                                null
+                            }
+                            targetLocation?.let { loc ->
+                                viewModel.selectNearestLocation(loc.latitude, loc.longitude)
+                                mapState.animateCamera(
+                                    update = CameraUpdate(
+                                        center = Position(longitude = loc.longitude, latitude = loc.latitude),
+                                        zoom = 14.0
+                                    ),
+                                    animation = CameraAnimation.Ease.Standard
+                                )
+                            }
                         }
                     }
-                }) {
-                    Icon(imageVector = Icons.Default.MyLocation, contentDescription = "My location", tint = MaterialTheme.colorScheme.primary)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MyLocation,
+                        contentDescription = "My location",
+                        tint = forecastColors.primary
+                    )
                 }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // 2. The Map itself (Fades in gracefully)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -360,16 +329,24 @@ fun MapScreen(
                     .graphicsLayer { alpha = mapAlpha.value }
             ) {
                 MaplibreMap(
-                    modifier = Modifier.fillMaxWidth().height(250.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(250.dp),
                     state = mapState
                 )
 
-                ExpandMapButton(icon = Icons.Default.Fullscreen, contentDescription = "Expand map", onClick = { rootNavController.navigate(Routes.FullMap) }, modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp))
+                ExpandMapButton(
+                    icon = Icons.Default.Fullscreen,
+                    contentDescription = "Expand map",
+                    onClick = { rootNavController.navigate(Routes.FullMap) },
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(12.dp)
+                )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // 3. Filter Chips (staggeredFallIn index 1)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -377,19 +354,27 @@ fun MapScreen(
                     .staggeredFallIn(index = 1),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                listOf(null to "All", "Food & Drink" to "Food & Drink", "Bars & Nightlife" to "Nightlife", "Shopping" to "Shopping", "Parks & Nature" to "Parks").forEach { (value, label) ->
+                listOf(
+                    null to "All",
+                    "Food & Drink" to "Food & Drink",
+                    "Bars & Nightlife" to "Nightlife",
+                    "Shopping" to "Shopping",
+                    "Parks & Nature" to "Parks"
+                ).forEach { (value, label) ->
                     FilterChip(
                         selected = venueFilter == value,
                         onClick = { viewModel.setVenueCategoryFilter(value) },
                         label = { Text(label) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.background)
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = forecastColors.primary,
+                            selectedLabelColor = MaterialTheme.colorScheme.background
+                        )
                     )
                 }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // 4. Neighborhood Dropdown (staggeredFallIn index 2)
             Box(modifier = Modifier.staggeredFallIn(index = 2)) {
                 LocationDropdown(
                     selectedLocation = selectedLocation?.name ?: "",
@@ -400,12 +385,13 @@ fun MapScreen(
                         mapMode = "NEIGHBORHOOD"
                         locations.firstOrNull { it.name == name }?.let { viewModel.selectLocation(it) }
                         expanded = false
-                    }
+                    },
+                    placeholder = "Select neighborhood"
                 )
             }
 
-            // 5. Venue Dropdown (staggeredFallIn index 3)
             Spacer(modifier = Modifier.height(12.dp))
+
             Box(modifier = Modifier.staggeredFallIn(index = 3)) {
                 LocationDropdown(
                     selectedLocation = selectedPlace?.name ?: "",
@@ -415,13 +401,13 @@ fun MapScreen(
                     onLocationSelected = { name ->
                         filteredPlaces.firstOrNull { it.name == name }?.let { viewModel.selectPlace(it) }
                         placesExpanded = false
-                    }
+                    },
+                    placeholder = "Select place or venue"
                 )
             }
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            // 6. Recommendation Card (staggeredFallIn index 4)
             selectedLocation?.let { location ->
                 Box(modifier = Modifier.staggeredFallIn(index = 4)) {
                     LocationRecommendationCard(
@@ -438,7 +424,6 @@ fun MapScreen(
                 }
             }
 
-            // 7. Selected Place Card (staggeredFallIn index 5)
             selectedPlace?.let { place ->
                 Spacer(modifier = Modifier.height(12.dp))
                 Box(modifier = Modifier.staggeredFallIn(index = 5)) {
@@ -450,6 +435,8 @@ fun MapScreen(
                     )
                 }
             }
+
+            Spacer(modifier = Modifier.height(84.dp))
         }
     }
 }

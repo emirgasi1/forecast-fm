@@ -1,5 +1,6 @@
 package com.emirgasic.forecastfm.feature.style
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.emirgasic.forecastfm.core.datastore.TokenManager
@@ -20,7 +21,8 @@ class StyleViewModel(
     private val tokenManager: TokenManager,
     private val outfitRepository: OutfitRepository,
     private val savedOutfitRepository: SavedOutfitRepository,
-    private val weatherCacheManager: WeatherCacheManager ) : ViewModel() {
+    private val weatherCacheManager: WeatherCacheManager
+) : ViewModel() {
 
     private val _style = MutableStateFlow<Style?>(null)
     val style: StateFlow<Style?> = _style.asStateFlow()
@@ -36,6 +38,8 @@ class StyleViewModel(
 
     private val _currentCondition = MutableStateFlow(WeatherCondition.UNKNOWN)
     val currentCondition: StateFlow<WeatherCondition> = _currentCondition.asStateFlow()
+
+    private val inFlightSaves = mutableSetOf<String>()
 
     init {
         savedOutfitRepository.getSavedOutfitIds()
@@ -70,24 +74,64 @@ class StyleViewModel(
 
                 _style.value = Style(outfits = filteredOutfits)
             } catch (e: Exception) {
+                Log.e("StyleViewModel", "Failed to load style", e)
                 _error.value = e.message
+            } finally {
+                _isLoading.value = false
             }
+        }
+    }
 
-            _isLoading.value = false
+    /**
+     * Used when swiping right on an outfit card: saves to favorites and increments
+     * likes once if not already saved or currently saving.
+     */
+    fun saveOutfitOnSwipeRight(outfitId: String) {
+        if (outfitId in _savedOutfitIds.value || !inFlightSaves.add(outfitId)) {
+            return
+        }
+
+        _savedOutfitIds.value = _savedOutfitIds.value + outfitId
+
+        viewModelScope.launch {
+            try {
+                val userId = tokenManager.getUserId().first() ?: return@launch
+
+                savedOutfitRepository.toggleSaveOutfit(outfitId, userId, isCurrentlySaved = false)
+
+                val currentOutfits = _style.value?.outfits
+                if (currentOutfits != null) {
+                    val updatedOutfits = currentOutfits.map { outfit ->
+                        if (outfit.id == outfitId) {
+                            outfit.copy(likes = outfit.likes + 1)
+                        } else {
+                            outfit
+                        }
+                    }
+                    _style.value = _style.value?.copy(outfits = updatedOutfits)
+                }
+
+                outfitRepository.likeOutfit(outfitId)
+            } catch (e: Exception) {
+                Log.e("StyleViewModel", "Failed to save outfit $outfitId on right swipe", e)
+            } finally {
+                inFlightSaves.remove(outfitId)
+            }
         }
     }
 
     fun toggleSaveOutfit(outfitId: String) {
+        if (!inFlightSaves.add(outfitId)) return
+
         viewModelScope.launch {
             try {
                 val userId = tokenManager.getUserId().first() ?: return@launch
                 val isSaved = _savedOutfitIds.value.contains(outfitId)
 
-                // 1. Update the UI instantly
                 savedOutfitRepository.toggleSaveOutfit(outfitId, userId, isSaved)
 
-                // 2. If we are liking it (not un-liking), increment the like count locally
                 if (!isSaved) {
+                    _savedOutfitIds.value = _savedOutfitIds.value + outfitId
                     val currentOutfits = _style.value?.outfits ?: return@launch
                     val updatedOutfits = currentOutfits.map { outfit ->
                         if (outfit.id == outfitId) {
@@ -97,22 +141,14 @@ class StyleViewModel(
                         }
                     }
                     _style.value = _style.value?.copy(outfits = updatedOutfits)
-
-                    // 3. Tell the backend to increment the like
                     outfitRepository.likeOutfit(outfitId)
+                } else {
+                    _savedOutfitIds.value = _savedOutfitIds.value - outfitId
                 }
-            } catch (_: Exception) {
-                // Silent fail
-            }
-        }
-    }
-
-    fun likeOutfit(outfitId: String) {
-        viewModelScope.launch {
-            try {
-                outfitRepository.likeOutfit(outfitId)
-                loadStyle()
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Log.e("StyleViewModel", "Failed to toggle saved outfit $outfitId", e)
+            } finally {
+                inFlightSaves.remove(outfitId)
             }
         }
     }

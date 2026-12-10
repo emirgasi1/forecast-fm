@@ -1,7 +1,6 @@
 package com.emirgasic.forecastfm.core.ui.components.profile
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
 
@@ -26,7 +26,6 @@ fun FavoritePlaylistCard(
     playlist: String,
     modifier: Modifier = Modifier
 ) {
-
     val forecastColors = LocalForecastColors.current
 
     Card(
@@ -45,16 +44,13 @@ fun FavoritePlaylistCard(
             containerColor = forecastColors.card
         )
     ) {
-
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(forecastColors.card)
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-
             Icon(
                 painter = icon,
                 contentDescription = null,
@@ -65,7 +61,9 @@ fun FavoritePlaylistCard(
             Text(
                 text = playlist,
                 color = forecastColors.title,
-                style = MaterialTheme.typography.titleMedium
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

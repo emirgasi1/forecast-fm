@@ -1,7 +1,6 @@
 package com.emirgasic.forecastfm.core.ui.components.profile
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,7 +22,6 @@ fun ProfileStatsCard(
     posts: String,
     modifier: Modifier = Modifier
 ) {
-
     val forecastColors = LocalForecastColors.current
 
     Card(
@@ -42,16 +40,13 @@ fun ProfileStatsCard(
             containerColor = forecastColors.card
         )
     ) {
-
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(forecastColors.card)
                 .padding(16.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-
             ProfileStatItem(
                 value = likes,
                 label = "Likes"

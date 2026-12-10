@@ -18,12 +18,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.emirgasic.forecastfm.R
 import com.emirgasic.forecastfm.core.ui.components.common.IconText
+import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
 
 @Composable
 fun LocationRecommendationCard(
@@ -36,27 +37,34 @@ fun LocationRecommendationCard(
     modifier: Modifier = Modifier,
     onViewDetailsClick: () -> Unit = {}
 ) {
+    val forecastColors = LocalForecastColors.current
 
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = 3.dp,
+                shape = MaterialTheme.shapes.medium,
+                ambientColor = forecastColors.shadow.copy(alpha = 0.25f),
+                spotColor = forecastColors.shadow.copy(alpha = 0.4f)
+            ),
         shape = MaterialTheme.shapes.medium,
         border = BorderStroke(
             width = 1.dp,
-            color = MaterialTheme.colorScheme.outline
+            color = forecastColors.border
         ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
+            containerColor = forecastColors.card
         )
     ) {
-
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .background(forecastColors.card)
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-
             IconText(
                 icon = painterResource(R.drawable.ic_nav_map_solid),
                 text = location
@@ -65,33 +73,27 @@ fun LocationRecommendationCard(
             Row(
                 verticalAlignment = Alignment.CenterVertically
             ) {
-
                 IconText(
                     icon = weatherIcon,
                     text = temperature,
-                    tint = Color.Unspecified
+                    tint = forecastColors.title
                 )
 
-                Spacer(
-                    modifier = Modifier.width(8.dp)
-                )
+                Spacer(modifier = Modifier.width(8.dp))
 
                 Text(
                     text = "•",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
+                    color = forecastColors.muted.copy(alpha = 0.5f),
                     style = MaterialTheme.typography.bodyLarge
                 )
 
-                Spacer(
-                    modifier = Modifier.width(8.dp)
-                )
+                Spacer(modifier = Modifier.width(8.dp))
 
                 Text(
                     text = weather,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = forecastColors.body,
                     style = MaterialTheme.typography.bodyLarge
                 )
-
             }
 
             IconText(
@@ -108,13 +110,11 @@ fun LocationRecommendationCard(
                 onClick = onViewDetailsClick,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
+                    containerColor = forecastColors.primary,
                     contentColor = MaterialTheme.colorScheme.background
                 )
             ) {
-                Text(
-                    text = "View Details"
-                )
+                Text(text = "View Details")
             }
         }
     }

@@ -32,7 +32,6 @@ import androidx.navigation.NavController
 import com.emirgasic.forecastfm.ForecastFmApp
 import com.emirgasic.forecastfm.R
 import com.emirgasic.forecastfm.core.datastore.TokenManager
-import com.emirgasic.forecastfm.core.navigation.Routes
 import com.emirgasic.forecastfm.core.ui.components.common.LoadingScreen
 import com.emirgasic.forecastfm.core.ui.components.feed.FeedPostCard
 import com.emirgasic.forecastfm.core.utils.formatIsoDateTime
@@ -144,10 +143,9 @@ fun PostDetailScreen(
                     }
 
                     item {
-                        // Map directly to the fields available on PostResponse
                         FeedPostCard(
                             profileImage = "",
-                            username ="User",
+                            username = "User",
                             time = formatIsoDateTime(post.createdAt),
                             weatherIcon = painterResource(R.drawable.sun),
                             weather = "",
@@ -157,14 +155,10 @@ fun PostDetailScreen(
                             playlist = "No playlist",
                             caption = post.caption ?: "",
                             likes = (post.likes ?: 0).toString(),
-                            comments = (post.commentCount ?: 0).toString(),
                             outfitTitle = post.outfitTitle,
                             isLiked = isLiked,
                             isSaved = isSaved,
                             onLikeClick = { resolvedViewModel.toggleLike(post.id) },
-                            onCommentClick = {
-                                navController.navigate(Routes.commentsRoute(post.id))
-                            },
                             onSaveClick = { resolvedViewModel.toggleSave(post.id) }
                         )
                     }

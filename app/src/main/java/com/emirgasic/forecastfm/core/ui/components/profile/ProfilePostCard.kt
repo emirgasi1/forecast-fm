@@ -38,22 +38,21 @@ fun ProfilePostCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {}
 ) {
-
     val forecastColors = LocalForecastColors.current
 
     Card(
         modifier = modifier
             .fillMaxWidth()
             .aspectRatio(0.8f)
-            .pressScale {
-                onClick()
-            }
             .shadow(
                 elevation = 3.dp,
                 shape = MaterialTheme.shapes.medium,
                 ambientColor = forecastColors.shadow.copy(alpha = 0.25f),
                 spotColor = forecastColors.shadow.copy(alpha = 0.4f)
-            ),
+            )
+            .pressScale {
+                onClick()
+            },
         shape = MaterialTheme.shapes.medium,
         border = BorderStroke(1.dp, forecastColors.border),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -61,14 +60,12 @@ fun ProfilePostCard(
             containerColor = forecastColors.card
         )
     ) {
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -80,13 +77,14 @@ fun ProfilePostCard(
                 if (!imageUrl.isNullOrBlank()) {
                     AsyncImage(
                         model = imageUrl,
-                        contentDescription = "Post image",
+                        contentDescription = title.ifBlank { "Post image" },
                         modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
+                        contentScale = ContentScale.Crop,
+                        error = painterResource(R.drawable.placeholder)
                     )
                 } else {
                     Icon(
-                        painter = painterResource(R.drawable.search),
+                        painter = painterResource(R.drawable.placeholder),
                         contentDescription = null,
                         modifier = Modifier.size(48.dp),
                         tint = forecastColors.muted
@@ -101,7 +99,8 @@ fun ProfilePostCard(
                 color = forecastColors.title,
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth()
             )
         }
     }

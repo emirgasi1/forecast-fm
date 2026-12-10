@@ -36,6 +36,8 @@ class MapViewModel(
     private val busStationRepository: BusStationRepository
 ) : ViewModel() {
 
+    typealias PlaylistByLocation = Map<String, String>
+
     private val _locations = MutableStateFlow<List<LocationResponse>>(emptyList())
     val locations: StateFlow<List<LocationResponse>> = _locations.asStateFlow()
 
@@ -50,8 +52,8 @@ class MapViewModel(
     private val _outfits = MutableStateFlow<List<Outfit>>(emptyList())
     val outfits: StateFlow<List<Outfit>> = _outfits.asStateFlow()
 
-    private val _playlistMap = MutableStateFlow<Map<String, String>>(emptyMap())
-    val playlistMap: StateFlow<Map<String, String>> = _playlistMap.asStateFlow()
+    private val _playlistMap = MutableStateFlow<PlaylistByLocation>(emptyMap())
+    val playlistMap: StateFlow<PlaylistByLocation> = _playlistMap.asStateFlow()
 
     private val _busStations = MutableStateFlow<List<BusStation>>(emptyList())
     val busStations: StateFlow<List<BusStation>> = _busStations.asStateFlow()
@@ -59,20 +61,44 @@ class MapViewModel(
     private val _venueCategoryFilter = MutableStateFlow<String?>(null)
     val venueCategoryFilter: StateFlow<String?> = _venueCategoryFilter.asStateFlow()
 
+    private var pendingUserCoords: Pair<Double, Double>? = null
+    private var hasSelectedNearestForUser = false
+
     init {
         observeLocalLocations()
         observeLocalPlaces()
+        loadBusStations()
         viewModelScope.launch {
-            locationRepository.syncLocationsFromApi()
-            placeRepository.syncPlacesFromApi()
+            try {
+                locationRepository.syncLocationsFromApi()
+            } catch (e: Exception) {
+                Log.e("MapDebug", "syncLocationsFromApi failed", e)
+            }
+            try {
+                placeRepository.syncPlacesFromApi()
+            } catch (e: Exception) {
+                Log.e("MapDebug", "syncPlacesFromApi failed", e)
+            }
         }
+    }
+    fun onWeatherOrLocationChanged(weatherCondition: String?, locationId: String?) {
+        val condition = weatherCondition ?: return
+        val id = locationId ?: return
+        loadOutfits(condition)
+        loadPlaylistForLocation(id, condition)
     }
     private fun observeLocalLocations() {
         locationRepository.getLocalLocations()
             .onEach { locations ->
                 _locations.value = locations
-                // Only set a fallback location if none is selected yet and no user location is known
-                if (_selectedLocation.value == null) {
+                if (locations.isEmpty()) return@onEach
+
+                val pending = pendingUserCoords
+                if (pending != null && !hasSelectedNearestForUser) {
+                    applyNearestLocation(pending.first, pending.second, locations)
+                    hasSelectedNearestForUser = true
+                    pendingUserCoords = null
+                } else if (_selectedLocation.value == null) {
                     _selectedLocation.value = locations.firstOrNull()
                 }
             }
@@ -80,19 +106,24 @@ class MapViewModel(
     }
 
     private fun observeLocalPlaces() {
-        placeRepository.getLocalPlaces()
-            .onEach { places ->
-                _allPlaces.value = places
-                // Do not auto-select a place here so the map camera isn't pulled away from user location
+        combine(
+            placeRepository.getLocalPlaces(),
+            onboardingPrefs.placeCategories
+        ) { places, prefs ->
+            PlaceRanker.rankByPreferences(places, prefs)
+        }
+            .onEach { rankedPlaces ->
+                _allPlaces.value = rankedPlaces
             }
             .launchIn(viewModelScope)
     }
 
-    // Match the user's live GPS coordinates to the closest location in the list
-    fun selectNearestLocation(latitude: Double, longitude: Double) {
-        val currentLocations = _locations.value
-        if (currentLocations.isEmpty()) return
-        val nearest = currentLocations.minByOrNull { loc ->
+    private fun applyNearestLocation(
+        latitude: Double,
+        longitude: Double,
+        candidates: List<LocationResponse>
+    ) {
+        val nearest = candidates.minByOrNull { loc ->
             val dLat = loc.latitude - latitude
             val dLon = loc.longitude - longitude
             dLat * dLat + dLon * dLon
@@ -102,18 +133,27 @@ class MapViewModel(
         }
     }
 
+    fun selectNearestLocation(latitude: Double, longitude: Double) {
+        val currentLocations = _locations.value
+        if (currentLocations.isEmpty()) {
+            pendingUserCoords = latitude to longitude
+            return
+        }
+        hasSelectedNearestForUser = true
+        pendingUserCoords = null
+        applyNearestLocation(latitude, longitude, currentLocations)
+    }
 
     val filteredPlaces: StateFlow<List<Place>> = combine(
         _allPlaces,
         _selectedLocation,
         _venueCategoryFilter
     ) { places, location, category ->
-
         val inLocation = if (location == null) {
             places
         } else {
             val exactMatches = places.filter { place -> place.venueId == location.id }
-            if (exactMatches.isEmpty()) places else exactMatches
+            exactMatches.ifEmpty { places }
         }
 
         if (category == null) {
@@ -131,9 +171,9 @@ class MapViewModel(
 
     val filteredMarkers: StateFlow<List<MapMarker>> = combine(
         filteredPlaces,
-        _busStations
-    ) { places, stations ->
-
+        _busStations,
+        _selectedPlace
+    ) { places, stations, selected ->
         val placeMarkers = places.map { place ->
             MapMarker(
                 id = place.id,
@@ -142,7 +182,7 @@ class MapViewModel(
                 longitude = place.longitude,
                 type = "place",
                 category = place.category,
-                isSelected = _selectedPlace.value?.id == place.id
+                isSelected = selected?.id == place.id
             )
         }
 
@@ -158,7 +198,7 @@ class MapViewModel(
             )
         }
 
-        (placeMarkers + busMarkers)
+        placeMarkers + busMarkers
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),
@@ -170,9 +210,7 @@ class MapViewModel(
             try {
                 val allPlaces = placeRepository.getAllPlaces()
                 val prefs = onboardingPrefs.placeCategories.first()
-                val sorted = PlaceRanker.rankByPreferences(allPlaces, prefs)
-
-                _allPlaces.value = sorted
+                _allPlaces.value = PlaceRanker.rankByPreferences(allPlaces, prefs)
             } catch (e: Exception) {
                 Log.e("MapDebug", "loadAllPlaces failed", e)
             }
@@ -190,6 +228,7 @@ class MapViewModel(
     }
 
     fun selectLocation(location: LocationResponse) {
+        hasSelectedNearestForUser = true
         _selectedLocation.value = location
         _selectedPlace.value = null
     }
@@ -201,20 +240,17 @@ class MapViewModel(
     fun loadPlaylistForLocation(locationId: String, weather: String) {
         viewModelScope.launch {
             try {
-                val location = _locations.value.firstOrNull { it.id == locationId }
-                if (location != null) {
-                    // 1. Get from Room (offline-first)
-                    val localPlaylists = playlistRepository.getLocalPlaylists().first()
-                    val playlist = localPlaylists.firstOrNull {
-                        it.location.equals(location.name, ignoreCase = true) &&
-                                it.weather.equals(weather, ignoreCase = true)
-                    } ?: localPlaylists.firstOrNull {
-                        it.location.equals(location.name, ignoreCase = true)
-                    }
+                val location = _locations.value.firstOrNull { it.id == locationId } ?: return@launch
+                val localPlaylists = playlistRepository.getLocalPlaylists().first()
+                val playlist = localPlaylists.firstOrNull {
+                    it.location.equals(location.name, ignoreCase = true) &&
+                            it.weather.equals(weather, ignoreCase = true)
+                } ?: localPlaylists.firstOrNull {
+                    it.location.equals(location.name, ignoreCase = true)
+                }
 
-                    if (playlist != null) {
-                        _playlistMap.value = _playlistMap.value + (locationId to playlist.title)
-                    }
+                if (playlist != null) {
+                    _playlistMap.value = _playlistMap.value + (locationId to playlist.title)
                 }
             } catch (e: Exception) {
                 Log.e("MapDebug", "loadPlaylist failed", e)
@@ -225,7 +261,6 @@ class MapViewModel(
     fun loadOutfits(weather: String) {
         viewModelScope.launch {
             try {
-
                 _outfits.value = outfitRepository.getOutfitsByWeather(weather)
             } catch (e: Exception) {
                 Log.e("MapDebug", "loadOutfits failed (probably offline)", e)

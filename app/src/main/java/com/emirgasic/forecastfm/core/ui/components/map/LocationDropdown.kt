@@ -6,13 +6,12 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
+import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -22,67 +21,62 @@ fun LocationDropdown(
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
     onLocationSelected: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    placeholder: String = "Location"
 ) {
+    val forecastColors = LocalForecastColors.current
 
     ExposedDropdownMenuBox(
         expanded = expanded,
-        onExpandedChange = {
-            onExpandedChange(!expanded)
-        },
+        onExpandedChange = { onExpandedChange(!expanded) },
         modifier = modifier
     ) {
-
         OutlinedTextField(
             value = selectedLocation,
             onValueChange = {},
             readOnly = true,
             placeholder = {
-                Text("Location")
+                Text(
+                    text = placeholder,
+                    color = forecastColors.muted
+                )
             },
             trailingIcon = {
-                ExposedDropdownMenuDefaults.TrailingIcon(
-                    expanded = expanded
-                )
+                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
             },
             modifier = Modifier
                 .fillMaxWidth()
                 .menuAnchor(),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                focusedTextColor = forecastColors.title,
+                unfocusedTextColor = forecastColors.title,
+                focusedContainerColor = forecastColors.card,
+                unfocusedContainerColor = forecastColors.card,
+                focusedBorderColor = forecastColors.primary,
+                unfocusedBorderColor = forecastColors.border,
+                focusedTrailingIconColor = forecastColors.primary,
+                unfocusedTrailingIconColor = forecastColors.muted,
+                focusedPlaceholderColor = forecastColors.muted,
+                unfocusedPlaceholderColor = forecastColors.muted
             )
         )
 
         ExposedDropdownMenu(
             expanded = expanded,
-            onDismissRequest = {
-                onExpandedChange(false)
-            },
-            modifier = Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
+            onDismissRequest = { onExpandedChange(false) },
+            modifier = Modifier.background(forecastColors.card)
         ) {
-
-
-                locations.take(50).forEach { location ->
-
-                    DropdownMenuItem(
-                        text = {
-                            Text(location)
-                        },
-                        onClick = {
-                            onLocationSelected(location)
-                        }
-                    )
-
-                }
-
-
+            locations.take(50).forEach { location ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = location,
+                            color = forecastColors.title
+                        )
+                    },
+                    onClick = { onLocationSelected(location) }
+                )
+            }
         }
-
     }
-
 }

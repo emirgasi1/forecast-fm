@@ -1,5 +1,6 @@
 package com.emirgasic.forecastfm.core.ui.components.profile
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,10 +17,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.emirgasic.forecastfm.R
 import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
 
 @Composable
@@ -29,15 +32,13 @@ fun ProfileHeader(
     bio: String,
     modifier: Modifier = Modifier
 ) {
-
     val forecastColors = LocalForecastColors.current
 
     Column(
-        modifier = modifier,
+        modifier = modifier.padding(horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-
         Box(
             modifier = Modifier
                 .size(120.dp)
@@ -48,6 +49,7 @@ fun ProfileHeader(
                     spotColor = forecastColors.shadow.copy(alpha = 0.4f)
                 )
                 .clip(CircleShape)
+                .background(forecastColors.surface)
                 .border(
                     width = 2.dp,
                     color = forecastColors.border,
@@ -57,9 +59,10 @@ fun ProfileHeader(
         ) {
             AsyncImage(
                 model = image,
-                contentDescription = "Profile picture",
+                contentDescription = "$username profile picture",
                 modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
+                contentScale = ContentScale.Crop,
+                error = painterResource(R.drawable.ic_nav_profile_solid)
             )
         }
 
@@ -72,13 +75,15 @@ fun ProfileHeader(
             overflow = TextOverflow.Ellipsis
         )
 
-        Text(
-            text = bio,
-            color = forecastColors.muted,
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis
-        )
+        if (bio.isNotBlank()) {
+            Text(
+                text = bio,
+                color = forecastColors.muted,
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }

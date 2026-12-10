@@ -45,9 +45,7 @@ import com.emirgasic.forecastfm.core.ui.components.profile.ProfileHeader
 import com.emirgasic.forecastfm.core.ui.components.profile.ProfilePostCard
 import com.emirgasic.forecastfm.core.ui.components.profile.ProfileStatsCard
 import com.emirgasic.forecastfm.core.ui.modifiers.staggeredFallIn
-import com.emirgasic.forecastfm.data.repository.ProfileRepository
 import com.emirgasic.forecastfm.di.ServiceLocator
-import com.emirgasic.forecastfm.network.profile.ProfileApi
 import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
 
 @Composable
@@ -78,12 +76,10 @@ fun ProfileScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(forecastColors.background)
             .padding(top = 20.dp, start = 10.dp, end = 10.dp)
     ) {
-
         when (val state = uiState) {
-
             ProfileUiState.Loading -> {
                 Box(
                     modifier = Modifier.fillMaxSize(),
@@ -101,7 +97,6 @@ fun ProfileScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-
                     Text(
                         text = "Couldn't load profile",
                         color = forecastColors.title,
@@ -127,25 +122,23 @@ fun ProfileScreen(
             }
 
             is ProfileUiState.Success -> {
-
                 val profileData = state.profile
+                val postRows = profileData.profilePosts.take(6).chunked(2)
 
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    contentPadding = PaddingValues(bottom = 24.dp)
+                    contentPadding = PaddingValues(bottom = 84.dp)
                 ) {
-
-                    item {
+                    item(key = "profile_top_bar") {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .staggeredFallIn(index = 0),
                             horizontalArrangement = Arrangement.Start,
-                            verticalAlignment = Alignment.Top
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-
                             Text(
                                 text = "Profile",
                                 color = forecastColors.title,
@@ -168,7 +161,7 @@ fun ProfileScreen(
                         }
                     }
 
-                    item {
+                    item(key = "profile_header") {
                         Box(modifier = Modifier.staggeredFallIn(index = 1)) {
                             ProfileHeader(
                                 image = profileData.profileImage,
@@ -178,7 +171,7 @@ fun ProfileScreen(
                         }
                     }
 
-                    item {
+                    item(key = "profile_stats") {
                         Box(modifier = Modifier.staggeredFallIn(index = 2)) {
                             ProfileStatsCard(
                                 likes = profileData.likes.toString(),
@@ -188,13 +181,16 @@ fun ProfileScreen(
                         }
                     }
 
-                    item {
+                    item(key = "favorite_playlists_title") {
                         Box(modifier = Modifier.staggeredFallIn(index = 3)) {
                             SectionTitle(title = "Favorite Playlist")
                         }
                     }
 
-                    itemsIndexed(profileData.favoritePlaylists) { index, playlist ->
+                    itemsIndexed(
+                        items = profileData.favoritePlaylists,
+                        key = { index, playlist -> "playlist_${index}_$playlist" }
+                    ) { index, playlist ->
                         Box(modifier = Modifier.staggeredFallIn(index = 4 + index)) {
                             FavoritePlaylistCard(
                                 icon = painterResource(R.drawable.ic_nav_music_solid),
@@ -203,14 +199,13 @@ fun ProfileScreen(
                         }
                     }
 
-                    item {
+                    item(key = "posts_section_header") {
                         val nextIndex = 4 + profileData.favoritePlaylists.size
                         Box(modifier = Modifier.staggeredFallIn(index = nextIndex)) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.Center
                             ) {
-
                                 SectionTitle(title = "Posts")
 
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -230,7 +225,12 @@ fun ProfileScreen(
                         }
                     }
 
-                    itemsIndexed(profileData.profilePosts.take(6).chunked(2)) { rowIndex, rowPosts ->
+                    itemsIndexed(
+                        items = postRows,
+                        key = { rowIndex, rowPosts ->
+                            "post_row_${rowIndex}_${rowPosts.joinToString("_") { it.id }}"
+                        }
+                    ) { rowIndex, rowPosts ->
                         val nextIndex = 5 + profileData.favoritePlaylists.size + rowIndex
 
                         Box(modifier = Modifier.staggeredFallIn(index = nextIndex)) {
@@ -238,7 +238,6 @@ fun ProfileScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
-
                                 rowPosts.forEach { post ->
                                     ProfilePostCard(
                                         modifier = Modifier.weight(1f),

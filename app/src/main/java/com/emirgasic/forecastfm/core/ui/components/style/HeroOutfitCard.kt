@@ -2,9 +2,23 @@ package com.emirgasic.forecastfm.core.ui.components.style
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,7 +34,6 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.emirgasic.forecastfm.R
-import com.emirgasic.forecastfm.core.ui.modifiers.pressScale
 import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
 
 @Composable
@@ -33,8 +46,6 @@ fun HeroOutfitCard(
     storeName: String?,
     storeAddress: String?,
     price: String?,
-    isSaved: Boolean,
-    onLikeClick: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -43,14 +54,14 @@ fun HeroOutfitCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .wrapContentHeight() // 👈 Prevents the card from stretching to the bottom of the screen
-            .pressScale { onClick() }
+            .wrapContentHeight()
             .shadow(
                 elevation = 6.dp,
                 shape = RoundedCornerShape(24.dp),
                 ambientColor = forecastColors.shadow.copy(alpha = 0.3f),
                 spotColor = forecastColors.shadow.copy(alpha = 0.5f)
-            ),
+            )
+            .clickable(onClick = onClick),
         shape = RoundedCornerShape(24.dp),
         border = BorderStroke(1.dp, forecastColors.border),
         colors = CardDefaults.cardColors(containerColor = forecastColors.card)
@@ -60,7 +71,7 @@ fun HeroOutfitCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(280.dp) // 👈 Reduced from 350.dp to make it more compact
+                    .height(280.dp)
                     .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                     .background(forecastColors.surface)
             ) {
@@ -75,7 +86,6 @@ fun HeroOutfitCard(
                     error = painterResource(R.drawable.placeholder)
                 )
 
-                // Weather Pill Overlay
                 Surface(
                     modifier = Modifier
                         .align(Alignment.TopStart)
@@ -93,7 +103,6 @@ fun HeroOutfitCard(
                 }
             }
 
-            // Details Section
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -115,25 +124,18 @@ fun HeroOutfitCard(
                         overflow = TextOverflow.Ellipsis
                     )
 
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onLikeClick) {
-                            Icon(
-                                painter = if (isSaved) painterResource(R.drawable.ic_nav_feed_solid) else painterResource(R.drawable.ic_nav_feed_outline),
-                                contentDescription = "Save",
-                                tint = if (isSaved) forecastColors.primary else forecastColors.muted
-                            )
-                        }
-                        Text(
-                            text = likes.toString(),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = forecastColors.muted
-                        )
-                    }
+                    Text(
+                        text = "$likes likes",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = forecastColors.muted
+                    )
                 }
 
-                // Store Info (If it exists)
                 if (!storeName.isNullOrBlank()) {
-                    Divider(color = forecastColors.border.copy(alpha = 0.5f), modifier = Modifier.padding(vertical = 4.dp))
+                    HorizontalDivider(
+                        color = forecastColors.border.copy(alpha = 0.5f),
+                        modifier = Modifier.padding(vertical = 4.dp)
+                    )
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),

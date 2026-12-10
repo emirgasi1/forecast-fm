@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -25,6 +26,30 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.dp
 import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
 
+private fun formatOpeningHours(rawHours: String): String {
+    val segments = rawHours
+        .split(";", "|")
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+
+    if (segments.isEmpty()) return rawHours.trim()
+
+    val formattedSegments = segments.map { segment ->
+        segment
+            .replace(Regex("""\b(Mo|Mon)-+(Fr|Fri)\b""", RegexOption.IGNORE_CASE), "Monday-Friday")
+            .replace(Regex("""\b(Sa|Sat)-+(Su|Sun)\b""", RegexOption.IGNORE_CASE), "Saturday-Sunday")
+            .replace(Regex("""\bMo\b""", RegexOption.IGNORE_CASE), "Monday")
+            .replace(Regex("""\bTu(e|es)?\b""", RegexOption.IGNORE_CASE), "Tuesday")
+            .replace(Regex("""\bWe(d)?\b""", RegexOption.IGNORE_CASE), "Wednesday")
+            .replace(Regex("""\bTh(u|ur|urs)?\b""", RegexOption.IGNORE_CASE), "Thursday")
+            .replace(Regex("""\bFr(i)?\b""", RegexOption.IGNORE_CASE), "Friday")
+            .replace(Regex("""\bSa(t)?\b""", RegexOption.IGNORE_CASE), "Saturday")
+            .replace(Regex("""\bSu(n)?\b""", RegexOption.IGNORE_CASE), "Sunday")
+    }
+
+    return formattedSegments.joinToString(" • ")
+}
+
 @Composable
 fun PlaceCard(
     name: String,
@@ -34,8 +59,10 @@ fun PlaceCard(
     modifier: Modifier = Modifier,
     onViewPlaceClick: () -> Unit = {}
 ) {
-
     val forecastColors = LocalForecastColors.current
+    val formattedHours = openingHours
+        ?.takeIf { it.isNotBlank() }
+        ?.let(::formatOpeningHours)
 
     Card(
         modifier = modifier
@@ -53,71 +80,72 @@ fun PlaceCard(
             containerColor = forecastColors.card
         )
     ) {
-
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(forecastColors.card)
                 .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-
             Text(
                 text = name,
                 style = MaterialTheme.typography.titleLarge,
                 color = forecastColors.title
             )
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = category,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = forecastColors.muted
-                )
+            Text(
+                text = category,
+                style = MaterialTheme.typography.bodyMedium,
+                color = forecastColors.muted
+            )
 
-                if (!openingHours.isNullOrBlank()) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.AccessTime,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                            tint = forecastColors.muted
-                        )
-                        Text(
-                            text = openingHours,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = forecastColors.muted
-                        )
-                    }
-                }
-
-                if (outdoorSeating) {
+            if (formattedHours != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Icon(
-                        imageVector = Icons.Default.WbSunny,
-                        contentDescription = "Outdoor Seating",
+                        imageVector = Icons.Default.AccessTime,
+                        contentDescription = "Opening hours",
                         modifier = Modifier.size(16.dp),
-                        tint = forecastColors.primary
+                        tint = forecastColors.muted
+                    )
+                    Text(
+                        text = formattedHours,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = forecastColors.muted
                     )
                 }
             }
 
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = if (outdoorSeating) Icons.Default.WbSunny else Icons.Default.Home,
+                    contentDescription = if (outdoorSeating) "Outdoor seating" else "Indoor seating",
+                    modifier = Modifier.size(16.dp),
+                    tint = if (outdoorSeating) forecastColors.primary else forecastColors.muted
+                )
+                Text(
+                    text = if (outdoorSeating) "Outdoor seating" else "Indoor seating",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (outdoorSeating) forecastColors.body else forecastColors.muted
+                )
+            }
+
             Button(
                 onClick = onViewPlaceClick,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 2.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = forecastColors.primary,
                     contentColor = MaterialTheme.colorScheme.background
                 )
             ) {
-                Text(
-                    text = "View Place"
-                )
+                Text(text = "View Place")
             }
         }
     }
