@@ -17,8 +17,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.emirgasic.forecastfm.core.ui.components.onboarding.OnboardingOption
+import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -27,6 +29,7 @@ fun OnboardingAgeStep(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val forecastColors = LocalForecastColors.current
     val options = listOf(
         Triple("Under 18", "Under 18", Icons.Default.ChildCare),
         Triple("18–24", "18–24", Icons.Default.School),
@@ -36,29 +39,32 @@ fun OnboardingAgeStep(
     )
 
     Column(
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(
             text = "Welcome to Forecast FM",
             style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground
+            fontWeight = FontWeight.Bold,
+            color = forecastColors.title
         )
 
         Text(
             text = "Let's personalize your Sarajevo experience",
             style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = forecastColors.muted
         )
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(14.dp))
 
         Text(
             text = "How old are you?",
             style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onBackground
+            fontWeight = FontWeight.SemiBold,
+            color = forecastColors.title
         )
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(6.dp))
 
         FlowRow(
             modifier = Modifier.fillMaxWidth(),

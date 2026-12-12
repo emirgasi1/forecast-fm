@@ -7,6 +7,8 @@ import com.emirgasic.forecastfm.data.model.Weather
 import com.emirgasic.forecastfm.data.recommender.HomeRecommender
 import com.emirgasic.forecastfm.data.repository.LocationRepository
 import com.emirgasic.forecastfm.data.repository.WeatherRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,17 +34,21 @@ class WeatherViewModel(
 
     private var hasLoadedOnce = false
     private var lastLocation: Triple<String, Double, Double>? = null
+    private var loadJob: Job? = null
 
     init {
         loadDefaultWeather()
     }
 
     private fun loadDefaultWeather() {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             try {
                 val locations = locationRepository.getLocalLocations().first()
                 if (locations.isEmpty()) {
-                    _uiState.value = WeatherUiState.ERROR
+                    if (_weather.value == null) {
+                        _uiState.value = WeatherUiState.ERROR
+                    }
                     return@launch
                 }
 
@@ -52,12 +58,14 @@ class WeatherViewModel(
                     userLng = null
                 )
 
-                loadWeather(
+                fetchWeather(
                     location = target.name,
                     latitude = target.latitude,
                     longitude = target.longitude,
                     forceRefresh = false
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
                 if (_weather.value == null) {
                     _uiState.value = WeatherUiState.ERROR
@@ -79,32 +87,48 @@ class WeatherViewModel(
             return
         }
 
-        viewModelScope.launch {
-            if (_weather.value == null || forceRefresh) {
-                _uiState.value = WeatherUiState.LOADING
-            }
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            fetchWeather(
+                location = location,
+                latitude = latitude,
+                longitude = longitude,
+                forceRefresh = forceRefresh
+            )
+        }
+    }
 
-            try {
-                val weatherData = repository.getWeather(
-                    location = location,
-                    latitude = latitude,
-                    longitude = longitude,
-                    forceRefresh = forceRefresh,
-                    onlyOnAppLoad = !forceRefresh
-                )
+    private suspend fun fetchWeather(
+        location: String,
+        latitude: Double,
+        longitude: Double,
+        forceRefresh: Boolean
+    ) {
+        if (_weather.value == null) {
+            _uiState.value = WeatherUiState.LOADING
+        }
 
-                _weather.value = weatherData.weather
-                _hourlyForecast.value = weatherData.hourly
-                _dailyForecast.value = weatherData.daily
-                hasLoadedOnce = true
+        try {
+            val weatherData = repository.getWeather(
+                location = location,
+                latitude = latitude,
+                longitude = longitude,
+                forceRefresh = forceRefresh,
+                onlyOnAppLoad = !forceRefresh
+            )
 
+            _weather.value = weatherData.weather
+            _hourlyForecast.value = weatherData.hourly
+            _dailyForecast.value = weatherData.daily
+            hasLoadedOnce = true
+            _uiState.value = WeatherUiState.SUCCESS
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            if (_weather.value != null) {
                 _uiState.value = WeatherUiState.SUCCESS
-            } catch (_: Exception) {
-                if (_weather.value != null) {
-                    _uiState.value = WeatherUiState.SUCCESS
-                } else {
-                    _uiState.value = WeatherUiState.ERROR
-                }
+            } else {
+                _uiState.value = WeatherUiState.ERROR
             }
         }
     }

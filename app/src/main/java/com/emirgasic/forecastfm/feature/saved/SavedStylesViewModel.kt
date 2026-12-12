@@ -6,10 +6,13 @@ import com.emirgasic.forecastfm.core.datastore.TokenManager
 import com.emirgasic.forecastfm.core.utils.resolveImageUrlOr
 import com.emirgasic.forecastfm.data.model.Outfit
 import com.emirgasic.forecastfm.data.repository.SavedOutfitRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class SavedStylesViewModel(
@@ -23,49 +26,53 @@ class SavedStylesViewModel(
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    private var loadJob: Job? = null
+
     fun loadSavedStyles() {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _isLoading.value = true
             try {
-                val userId = tokenManager.getUserId().first()
-                if (userId != null) {
-                    // For now, we still fetch the full details from the network,
-                    // but the toggle and ID list is handled by Room.
-                    val responses = savedOutfitRepository.getSavedOutfits(userId)
-                    _savedStyles.value = responses.map { response ->
-                        val fullImageUrl = resolveImageUrlOr(response.imageUrl, response.imageUrl)
-
-                        Outfit(
-                            id = response.id,
-                            imageUrl = fullImageUrl,
-                            title = response.title,
-                            weatherCondition = response.weatherCondition,
-                            season = response.season,
-                            likes = response.likes,
-                            storeName = response.storeName,
-                            storeAddress = response.storeAddress,
-                            price = response.price,
-                            storePhone = response.storePhone,
-                            productUrl = response.productUrl
-                        )
-                    }
+                val userId = tokenManager.getUserId().first() ?: return@launch
+                val responses = savedOutfitRepository.getSavedOutfits(userId)
+                val mapped = responses.map { response ->
+                    val fullImageUrl = resolveImageUrlOr(response.imageUrl, response.imageUrl)
+                    Outfit(
+                        id = response.id,
+                        imageUrl = fullImageUrl,
+                        title = response.title,
+                        weatherCondition = response.weatherCondition,
+                        season = response.season,
+                        likes = response.likes,
+                        storeName = response.storeName,
+                        storeAddress = response.storeAddress,
+                        price = response.price,
+                        storePhone = response.storePhone,
+                        productUrl = response.productUrl
+                    )
                 }
+                _savedStyles.update { mapped }
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
-                // Silent failure
+                // Keep existing list or show empty state
+            } finally {
+                _isLoading.value = false
             }
-            _isLoading.value = false
         }
     }
 
     fun unsaveStyle(outfitId: String) {
+        if (outfitId.isBlank()) return
         viewModelScope.launch {
             try {
                 val userId = tokenManager.getUserId().first() ?: return@launch
-
                 savedOutfitRepository.toggleSaveOutfit(outfitId, userId, true)
-
-                _savedStyles.value = _savedStyles.value.filter { it.id != outfitId }
+                _savedStyles.update { current -> current.filterNot { it.id == outfitId } }
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
+                // Ignore transient unsave failure
             }
         }
     }

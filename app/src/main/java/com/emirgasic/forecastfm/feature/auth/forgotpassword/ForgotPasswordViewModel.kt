@@ -6,10 +6,13 @@ import androidx.lifecycle.viewModelScope
 import com.emirgasic.forecastfm.core.utils.EmailValidator
 import com.emirgasic.forecastfm.data.repository.AuthRepository
 import com.emirgasic.forecastfm.data.repository.ForgotPasswordResult
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class ForgotPasswordViewModel(
@@ -29,53 +32,64 @@ class ForgotPasswordViewModel(
     private val _successMessage = MutableStateFlow<String?>(null)
     val successMessage: StateFlow<String?> = _successMessage.asStateFlow()
 
+    private var resetJob: Job? = null
+
     fun updateEmail(value: String) {
-        _email.value = value
-        _errorMessage.value = null
-        _successMessage.value = null
+        _email.update { value }
+        _errorMessage.update { null }
+        _successMessage.update { null }
     }
 
     fun sendResetLink() {
-        if (email.value.isBlank()) {
-            _errorMessage.value = "Email is required"
+        if (_isLoading.value) return
+
+        val trimmedEmail = _email.value.trim()
+
+        if (trimmedEmail.isBlank()) {
+            _errorMessage.update { "Email is required" }
             return
         }
-        if (!EmailValidator.isValid(email.value)) {
-            _errorMessage.value = "Invalid email format"
+        if (!EmailValidator.isValid(trimmedEmail)) {
+            _errorMessage.update { "Invalid email format" }
             return
         }
 
-        viewModelScope.launch {
+        resetJob?.cancel()
+        resetJob = viewModelScope.launch {
             _isLoading.value = true
-            _errorMessage.value = null
-            _successMessage.value = null
+            _errorMessage.update { null }
+            _successMessage.update { null }
 
             try {
                 Log.d("ForgotPassword", "Sending reset link")
 
-                when (val result = authRepository.forgotPassword(email.value)) {
+                when (val result = authRepository.forgotPassword(trimmedEmail)) {
                     is ForgotPasswordResult.Success -> {
                         Log.d("ForgotPassword", "Reset link sent successfully")
                         _isLoading.value = false
-                        _successMessage.value = "Password reset link sent to your email"
+                        _successMessage.update { "Password reset link sent to your email" }
 
-                        delay(2000)
+                        delay(2_000)
                         onSuccess()
                     }
 
                     is ForgotPasswordResult.Error -> {
                         Log.e("ForgotPassword", "Failed: ${result.message}")
                         _isLoading.value = false
-                        _errorMessage.value = result.message
+                        _errorMessage.update { result.message }
                     }
                 }
-
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _isLoading.value = false
-                _errorMessage.value = when {
-                    e.message?.contains("connect") == true ->
-                        "Cannot connect to server. Please check your connection."
-                    else -> "Failed to send reset link: ${e.message}"
+                _errorMessage.update {
+                    when {
+                        e.message?.contains("connect", ignoreCase = true) == true ->
+                            "Cannot connect to server. Please check your connection."
+                        else -> e.message?.let { "Failed to send reset link: $it" }
+                            ?: "Failed to send reset link"
+                    }
                 }
                 Log.e("ForgotPassword", "Error: ${e.message}", e)
             }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -25,14 +26,12 @@ fun ProfileTextField(
     singleLine: Boolean = true,
     height: Dp = Dp.Unspecified
 ) {
-
     val forecastColors = LocalForecastColors.current
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-
         SectionTitle(title = title)
 
         OutlinedTextField(
@@ -41,26 +40,32 @@ fun ProfileTextField(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(
-                    if (height != Dp.Unspecified)
+                    if (height != Dp.Unspecified) {
                         Modifier.height(height)
-                    else
+                    } else {
                         Modifier
+                    }
                 ),
+            shape = RoundedCornerShape(12.dp),
             placeholder = {
                 Text(
                     text = placeholder,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = forecastColors.muted
                 )
             },
             singleLine = singleLine,
+            textStyle = MaterialTheme.typography.bodyMedium,
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                cursorColor = MaterialTheme.colorScheme.primary,
-                focusedLabelColor = MaterialTheme.colorScheme.primary,
-                unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
+                focusedContainerColor = forecastColors.card,
+                unfocusedContainerColor = forecastColors.card,
+                focusedBorderColor = forecastColors.primary,
+                unfocusedBorderColor = forecastColors.border,
+                focusedTextColor = forecastColors.title,
+                unfocusedTextColor = forecastColors.title,
+                cursorColor = forecastColors.primary,
+                focusedPlaceholderColor = forecastColors.muted,
+                unfocusedPlaceholderColor = forecastColors.muted
             )
         )
     }

@@ -2,7 +2,6 @@ package com.emirgasic.forecastfm.core.ui.components.weather
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
 
@@ -33,7 +33,6 @@ fun CurrentWeatherCard(
     updated: String,
     modifier: Modifier = Modifier
 ) {
-
     val forecastColors = LocalForecastColors.current
 
     Card(
@@ -52,16 +51,13 @@ fun CurrentWeatherCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         border = BorderStroke(1.dp, forecastColors.border)
     ) {
-
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(forecastColors.card)
                 .padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-
             Image(
                 painter = weatherIcon,
                 contentDescription = "$condition weather",
@@ -72,13 +68,16 @@ fun CurrentWeatherCard(
             Text(
                 text = temperature,
                 color = forecastColors.title,
-                style = MaterialTheme.typography.displaySmall
+                style = MaterialTheme.typography.displaySmall,
+                maxLines = 1
             )
 
             Text(
                 text = condition,
                 color = forecastColors.body,
-                style = MaterialTheme.typography.titleLarge
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -88,19 +87,20 @@ fun CurrentWeatherCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-
                 Column {
-
                     Text(
                         text = location,
                         color = forecastColors.title,
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
 
                     Text(
                         text = updated,
                         color = forecastColors.muted,
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1
                     )
                 }
             }

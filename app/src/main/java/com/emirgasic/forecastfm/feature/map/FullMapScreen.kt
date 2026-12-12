@@ -71,7 +71,6 @@ import com.emirgasic.forecastfm.core.ui.components.weather.WeatherOverlay
 import com.emirgasic.forecastfm.data.model.Place
 import com.emirgasic.forecastfm.data.model.WeatherCondition
 import com.emirgasic.forecastfm.data.repository.BusStationRepository
-import com.emirgasic.forecastfm.data.repository.PlaceRepository
 import com.emirgasic.forecastfm.di.ServiceLocator
 import com.emirgasic.forecastfm.feature.weather.WeatherViewModel
 import org.maplibre.compose.camera.CameraAnimation
@@ -93,8 +92,8 @@ fun FullMapScreen(
     navController: NavController,
     modifier: Modifier = Modifier,
     weatherViewModel: WeatherViewModel = viewModel(
-        factory = object : androidx.lifecycle.ViewModelProvider.Factory {
-            override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
+        factory = object : ViewModelProvider.Factory {
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 @Suppress("UNCHECKED_CAST")
                 return WeatherViewModel(
                     repository = ServiceLocator.provideWeatherRepository(),
@@ -149,18 +148,12 @@ fun FullMapScreen(
 
     var selectedTab by remember { mutableStateOf(MapTab.Search) }
     var selectedSearchResult by remember { mutableStateOf<Place?>(null) }
-
     var showUI by remember { mutableStateOf(false) }
 
-    // 🌦️ Weather state
     val weather by weatherViewModel.weather.collectAsState()
     val forcedWeather by AdminWeatherOverride.forcedWeather.collectAsState()
     val currentCondition = forcedWeather ?: WeatherCondition.from(weather?.condition)
-
-    // 🌦️ User-facing weather overlay on/off toggle
     var weatherOverlayEnabled by remember { mutableStateOf(true) }
-
-    android.util.Log.d("WeatherDebug", "forcedWeather=$forcedWeather, weather=$weather, condition=${weather?.condition}, currentCondition=$currentCondition, bucket=${currentCondition.bucket}, overlayEnabled=$weatherOverlayEnabled")
 
     val selectedTheme by ThemeManager.selectedTheme.collectAsState()
     val styleJson = remember(selectedTheme) {
@@ -182,19 +175,21 @@ fun FullMapScreen(
         )
     ) {
         userLocation?.let { location ->
-            val locationJson = """
-                {"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[${location.longitude},${location.latitude}]},"properties":{}}]}
-            """.trimIndent()
+            key(location.latitude, location.longitude) {
+                val locationJson = """
+                    {"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[${location.longitude},${location.latitude}]},"properties":{}}]}
+                """.trimIndent()
 
-            CircleLayer(
-                id = "user-location-marker",
-                source = rememberGeoJsonSource(data = GeoJsonData.JsonString(locationJson)),
-                radius = const(8.dp),
-                color = const(Color(0xFF2196F3)),
-                strokeWidth = const(3.dp),
-                strokeColor = const(Color.White),
-                strokeOpacity = const(1f)
-            )
+                CircleLayer(
+                    id = "user-location-marker",
+                    source = rememberGeoJsonSource(data = GeoJsonData.JsonString(locationJson)),
+                    radius = const(8.dp),
+                    color = const(Color(0xFF2196F3)),
+                    strokeWidth = const(3.dp),
+                    strokeColor = const(Color.White),
+                    strokeOpacity = const(1f)
+                )
+            }
         }
 
         key(markerGeoJson) {
@@ -207,54 +202,57 @@ fun FullMapScreen(
         }
     }
 
-    val locationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
-        hasLocationPermission = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true || permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        hasLocationPermission = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+                permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        showUI = true
     }
 
     LaunchedEffect(Unit) {
         viewModel.loadBusStations()
         if (!hasLocationPermission) {
-            locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-            showUI = true
-        } else {
-            val location = locationManager.getCurrentLocation()
-            val targetLat = location?.latitude ?: 43.8563
-            val targetLng = location?.longitude ?: 18.4131
-
-            mapState.animateCamera(
-                update = CameraUpdate(
-                    center = Position(latitude = targetLat, longitude = targetLng),
-                    zoom = 14.0
-                ),
-                animation = CameraAnimation.Fly {
-                    duration = 2.5.seconds
-                }
+            locationPermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
             )
-            showUI = true
         }
     }
 
     LaunchedEffect(hasLocationPermission) {
         if (hasLocationPermission) {
             val location = locationManager.getCurrentLocation()
-            location?.let {
-                userLocation = it
+            if (location != null) {
+                userLocation = location
                 mapState.animateCamera(
                     update = CameraUpdate(
-                        center = Position(latitude = it.latitude, longitude = it.longitude),
+                        center = Position(latitude = location.latitude, longitude = location.longitude),
                         zoom = 14.0
                     ),
                     animation = CameraAnimation.Fly {
                         duration = 2.5.seconds
                     }
                 )
-                showUI = true
                 weatherViewModel.loadWeather(
                     location = "Sarajevo",
-                    latitude = it.latitude,
-                    longitude = it.longitude
+                    latitude = location.latitude,
+                    longitude = location.longitude
+                )
+            } else {
+                mapState.animateCamera(
+                    update = CameraUpdate(
+                        center = Position(latitude = 43.8563, longitude = 18.4131),
+                        zoom = 14.0
+                    ),
+                    animation = CameraAnimation.Fly {
+                        duration = 2.5.seconds
+                    }
                 )
             }
+            showUI = true
         }
     }
 
@@ -295,7 +293,6 @@ fun FullMapScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Compass
                     Box(
                         modifier = Modifier.size(48.dp).clip(CircleShape)
                             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f))
@@ -314,7 +311,6 @@ fun FullMapScreen(
                         Icon(imageVector = Icons.Default.Explore, contentDescription = "Compass", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
                     }
 
-                    // Zoom In
                     Box(
                         modifier = Modifier.size(48.dp).clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
                             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f))
@@ -333,7 +329,6 @@ fun FullMapScreen(
                         Icon(imageVector = Icons.Default.Add, contentDescription = "Zoom in", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
                     }
 
-                    // Zoom Out
                     Box(
                         modifier = Modifier.size(48.dp).clip(RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp))
                             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f))
@@ -365,7 +360,6 @@ fun FullMapScreen(
                             )
                             .clickable {
                                 weatherOverlayEnabled = !weatherOverlayEnabled
-                                // Clear any admin override when turning the overlay off
                                 if (!weatherOverlayEnabled && forcedWeather != null) {
                                     AdminWeatherOverride.setOverride(null)
                                 }
@@ -391,7 +385,14 @@ fun FullMapScreen(
                                 onGetDirectionsClick = {
                                     val originLat = userLocation?.latitude ?: 0.0
                                     val originLng = userLocation?.longitude ?: 0.0
-                                    navController.navigate(Routes.routeRoute(destLat = detail.latitude, destLng = detail.longitude, originLat = originLat, originLng = originLng))
+                                    navController.navigate(
+                                        Routes.routeRoute(
+                                            destLat = detail.latitude,
+                                            destLng = detail.longitude,
+                                            originLat = originLat,
+                                            originLng = originLng
+                                        )
+                                    )
                                 }
                             )
                         } else {
@@ -399,9 +400,19 @@ fun FullMapScreen(
                                 MapBottomSheetTabs(selectedTab = selectedTab, onTabSelected = { selectedTab = it })
                                 Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                                     when (selectedTab) {
-                                        MapTab.Search -> SearchTabContent(query = searchQuery, onQueryChange = { searchViewModel.updateQuery(it) }, results = searchResults, isLoading = isSearching, error = searchError, onPlaceClick = { place -> selectedSearchResult = place })
+                                        MapTab.Search -> SearchTabContent(
+                                            query = searchQuery,
+                                            onQueryChange = { searchViewModel.updateQuery(it) },
+                                            results = searchResults,
+                                            isLoading = isSearching,
+                                            error = searchError,
+                                            onPlaceClick = { place -> selectedSearchResult = place }
+                                        )
                                         MapTab.Legend -> LegendTabContent()
-                                        MapTab.Layers -> LayersTabContent(enabledLayers = enabledLayers, onLayerToggle = { viewModel.toggleLayer(it) })
+                                        MapTab.Layers -> LayersTabContent(
+                                            enabledLayers = enabledLayers,
+                                            onLayerToggle = { viewModel.toggleLayer(it) }
+                                        )
                                     }
                                     Spacer(modifier = Modifier.height(16.dp))
                                 }

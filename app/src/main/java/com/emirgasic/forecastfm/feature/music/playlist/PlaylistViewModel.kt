@@ -6,11 +6,11 @@ import com.emirgasic.forecastfm.core.datastore.TokenManager
 import com.emirgasic.forecastfm.core.utils.YouTubeMapper
 import com.emirgasic.forecastfm.core.utils.YouTubeUtils
 import com.emirgasic.forecastfm.data.model.Playlist
-import com.emirgasic.forecastfm.data.model.TimeOfDay
-import com.emirgasic.forecastfm.data.model.WeatherCondition
 import com.emirgasic.forecastfm.data.recommender.RecommendationScorer
 import com.emirgasic.forecastfm.data.repository.PlaylistRepository
 import com.emirgasic.forecastfm.network.youtube.YouTubeApi
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,29 +33,32 @@ class PlaylistViewModel(
     private val _similarPlaylists = MutableStateFlow<List<Playlist>>(emptyList())
     val similarPlaylists: StateFlow<List<Playlist>> = _similarPlaylists.asStateFlow()
 
+    private var loadJob: Job? = null
+    private var favoriteJob: Job? = null
+
     fun loadPlaylist(playlistId: String) {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _uiState.value = PlaylistUiState.Loading
+            _similarPlaylists.value = emptyList()
+
             try {
-                // 1. Try to load from Room first
                 var playlist = playlistRepository.getLocalPlaylistById(playlistId).firstOrNull()
+                    ?: playlistRepository.getPlaylist(playlistId)
 
-                if (playlist == null) {
-                    // 2. If not in Room, fetch from API
-                    playlist = playlistRepository.getPlaylist(playlistId)
-                }
-
-                // 3. Check for YouTube override (this still needs network)
                 var imageUrl = playlist.albumImageUrl
                 var songs = playlist.songs
 
                 val youtubePlaylistId = YouTubeUtils.extractPlaylistId(playlist.youtubeUrl)
-                if (youtubePlaylistId != null && youtubePlaylistId.isNotBlank()) {
+                if (!youtubePlaylistId.isNullOrBlank()) {
                     val items = try {
                         youTubeApi.getPlaylistItems(youtubePlaylistId)
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (_: Exception) {
                         emptyList()
                     }
+
                     if (items.isNotEmpty()) {
                         songs = YouTubeMapper.playlistItemsToMusic(items)
                         if (imageUrl.isNullOrBlank()) {
@@ -67,19 +70,23 @@ class PlaylistViewModel(
                 val updatedPlaylist = playlist.copy(songs = songs, albumImageUrl = imageUrl)
                 _uiState.value = PlaylistUiState.Success(updatedPlaylist)
 
-                // Load favorite state
                 val userId = tokenManager.getUserId().first()
                 if (userId != null) {
                     val favorites = try {
                         playlistRepository.getFavoritePlaylistIds(userId)
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (_: Exception) {
                         emptyList()
                     }
                     _isFavorite.value = playlistId in favorites
+                } else {
+                    _isFavorite.value = false
                 }
 
-                loadSimilarPlaylists(playlist)
-
+                loadSimilarPlaylists(updatedPlaylist)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _uiState.value = PlaylistUiState.Error(e.message ?: "Failed to load playlist")
             }
@@ -95,27 +102,33 @@ class PlaylistViewModel(
                 take = 3,
                 injectDiscovery = true
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             _similarPlaylists.value = emptyList()
         }
     }
 
     fun toggleFavorite(playlistId: String) {
-        viewModelScope.launch {
+        favoriteJob?.cancel()
+        favoriteJob = viewModelScope.launch {
+            val previousState = _isFavorite.value
+            val nextState = !previousState
+
             try {
                 val userId = tokenManager.getUserId().first() ?: return@launch
+                _isFavorite.value = nextState
 
-                val currentlyFavorite = _isFavorite.value
-
-                if (currentlyFavorite) {
+                if (previousState) {
                     playlistRepository.unfavoritePlaylist(userId, playlistId)
                 } else {
                     playlistRepository.favoritePlaylist(userId, playlistId)
                 }
-
-                _isFavorite.value = !currentlyFavorite
+            } catch (e: CancellationException) {
+                _isFavorite.value = previousState
+                throw e
             } catch (_: Exception) {
-                // Silent failure — isFavorite state unchanged
+                _isFavorite.value = previousState
             }
         }
     }

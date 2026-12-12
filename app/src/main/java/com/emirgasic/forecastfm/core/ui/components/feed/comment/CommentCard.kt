@@ -1,6 +1,7 @@
 package com.emirgasic.forecastfm.core.ui.components.feed.comment
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -23,6 +25,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.emirgasic.forecastfm.R
@@ -39,7 +43,6 @@ fun CommentCard(
     modifier: Modifier = Modifier,
     onLikeClick: () -> Unit = {}
 ) {
-
     val forecastColors = LocalForecastColors.current
 
     Card(
@@ -58,57 +61,63 @@ fun CommentCard(
             containerColor = forecastColors.card
         )
     ) {
-
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-
                 AsyncImage(
                     model = profileImage,
-                    contentDescription = null,
+                    contentDescription = "$username avatar",
                     modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape),
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .border(1.dp, forecastColors.border, CircleShape),
                     contentScale = ContentScale.Crop,
                     error = painterResource(R.drawable.ic_nav_profile_solid)
                 )
 
-                Spacer(Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(10.dp))
 
                 Text(
                     text = username,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = forecastColors.title
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = forecastColors.title,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
 
-                Spacer(Modifier.weight(1f))
+                Spacer(modifier = Modifier.width(8.dp))
 
                 Text(
                     text = time,
                     style = MaterialTheme.typography.bodySmall,
-                    color = forecastColors.muted
+                    color = forecastColors.muted,
+                    maxLines = 1
                 )
             }
 
             Text(
                 text = comment,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyMedium,
                 color = forecastColors.body
             )
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.clickable {
-                    onLikeClick()
-                }
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .clickable(onClick = onLikeClick)
+                    .padding(vertical = 2.dp, horizontal = 4.dp)
             ) {
-
                 Icon(
                     painter = if (isLiked) {
                         painterResource(R.drawable.ic_nav_feed_solid)
@@ -117,19 +126,14 @@ fun CommentCard(
                     },
                     contentDescription = if (isLiked) "Unlike" else "Like",
                     modifier = Modifier.size(18.dp),
-                    tint = if (isLiked) {
-                        forecastColors.error
-                    } else {
-                        forecastColors.muted
-                    }
+                    tint = if (isLiked) forecastColors.error else forecastColors.muted
                 )
-
-                Spacer(Modifier.width(6.dp))
 
                 Text(
                     text = likes,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = forecastColors.muted
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (isLiked) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (isLiked) forecastColors.error else forecastColors.muted
                 )
             }
         }

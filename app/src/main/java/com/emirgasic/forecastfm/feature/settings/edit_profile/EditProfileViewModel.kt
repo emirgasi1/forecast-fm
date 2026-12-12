@@ -6,10 +6,13 @@ import com.emirgasic.forecastfm.core.datastore.TokenManager
 import com.emirgasic.forecastfm.data.repository.ProfileRepository
 import com.emirgasic.forecastfm.data.repository.UserRepository
 import com.emirgasic.forecastfm.network.location.LocationApi
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class EditProfileUiState(
@@ -35,131 +38,180 @@ class EditProfileViewModel(
     val uiState: StateFlow<EditProfileUiState> = _uiState.asStateFlow()
 
     private var currentUserId: String? = null
+    private var loadProfileJob: Job? = null
+    private var loadLocationsJob: Job? = null
 
     fun loadProfile() {
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
+        loadProfileJob?.cancel()
+        loadProfileJob = viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null) }
             try {
                 val userId = tokenManager.getUserId().first()
-                    ?: throw Exception("User not logged in")
+                    ?: throw IllegalStateException("User not logged in")
                 currentUserId = userId
 
                 val userResponse = userRepository.getUser(userId)
-                    ?: throw Exception("User not found")
+                    ?: throw IllegalStateException("User not found")
 
-                _uiState.value = _uiState.value.copy(
-                    username = userResponse.username,
-                    bio = userResponse.bio ?: "",
-                    profileImageUrl = userResponse.profileImageUrl ?: "",
-                    favoriteLocation = userResponse.favoriteLocation ?: "",
-                    isLoading = false
-                )
+                _uiState.update {
+                    it.copy(
+                        username = userResponse.username,
+                        bio = userResponse.bio.orEmpty(),
+                        profileImageUrl = userResponse.profileImageUrl.orEmpty(),
+                        favoriteLocation = userResponse.favoriteLocation.orEmpty(),
+                        isLoading = false,
+                        error = null
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(
-                    isLoading = false,
-                    error = e.message ?: "Failed to load profile"
-                )
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        error = e.message ?: "Failed to load profile"
+                    )
+                }
             }
         }
     }
 
     fun loadLocations() {
-        viewModelScope.launch {
+        loadLocationsJob?.cancel()
+        loadLocationsJob = viewModelScope.launch {
             try {
                 val locations = locationApi.getLocations()
-                _uiState.value = _uiState.value.copy(
-                    locations = locations.map { it.name }
-                )
+                _uiState.update {
+                    it.copy(locations = locations.map { loc -> loc.name })
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
-                // Silent failure — dropdown stays empty
             }
         }
     }
 
     fun updateUsername(value: String) {
-        _uiState.value = _uiState.value.copy(username = value)
+        _uiState.update { it.copy(username = value, error = null) }
     }
 
     fun updateBio(value: String) {
-        _uiState.value = _uiState.value.copy(bio = value)
+        _uiState.update { it.copy(bio = value, error = null) }
     }
 
     fun updateLocation(value: String) {
-        _uiState.value = _uiState.value.copy(favoriteLocation = value)
+        _uiState.update { it.copy(favoriteLocation = value, error = null) }
     }
 
-    /**
-     * Uploads a profile image.
-     *
-     * @param uploadImage a suspend lambda that uploads the image for the given
-     *                    userId and returns the URL, or null on failure.
-     *                    Implemented by the UI layer so this ViewModel stays
-     *                    free of android.content.ContentResolver.
-     */
+
     fun uploadImage(
         imageUri: String,
         uploadImage: suspend (userId: String, imageUri: String) -> String?
     ) {
+        if (imageUri.isBlank() || _uiState.value.isSaving) return
+
         viewModelScope.launch {
+            _uiState.update { it.copy(isSaving = true, error = null, savedMessage = null) }
             try {
-                val userId = currentUserId ?: return@launch
-                _uiState.value = _uiState.value.copy(isSaving = true, error = null)
+                val userId = currentUserId ?: tokenManager.getUserId().first()?.also {
+                    currentUserId = it
+                } ?: throw IllegalStateException("User not logged in")
 
                 val uploadedUrl = uploadImage(userId, imageUri)
-
                 if (uploadedUrl != null) {
-                    _uiState.value = _uiState.value.copy(
-                        profileImageUrl = uploadedUrl,
-                        isSaving = false,
-                        savedMessage = "Image uploaded"
-                    )
+                    val currentUsername = _uiState.value.username
+                    runCatching {
+                        tokenManager.updateAccountProfile(
+                            userId = userId,
+                            username = currentUsername,
+                            profileImageUrl = uploadedUrl
+                        )
+                    }
+
+                    _uiState.update {
+                        it.copy(
+                            profileImageUrl = uploadedUrl,
+                            isSaving = false,
+                            savedMessage = "Image uploaded",
+                            error = null
+                        )
+                    }
                 } else {
-                    _uiState.value = _uiState.value.copy(
+                    _uiState.update {
+                        it.copy(
+                            isSaving = false,
+                            error = "Image upload failed"
+                        )
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
                         isSaving = false,
-                        error = "Image upload failed"
+                        error = e.message ?: "Image upload failed"
                     )
                 }
-            } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(
-                    isSaving = false,
-                    error = e.message ?: "Image upload failed"
-                )
             }
         }
     }
 
     fun saveProfile() {
-        viewModelScope.launch {
-            try {
-                val userId = currentUserId ?: return@launch
-                _uiState.value = _uiState.value.copy(
-                    isSaving = true,
-                    error = null,
-                    savedMessage = null
-                )
+        if (_uiState.value.isSaving) return
 
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSaving = true, error = null, savedMessage = null) }
+            try {
+                val userId = currentUserId ?: tokenManager.getUserId().first()?.also {
+                    currentUserId = it
+                } ?: throw IllegalStateException("User not logged in")
+
+                val snapshot = _uiState.value
                 val success = profileRepository.updateProfile(
                     userId = userId,
-                    username = _uiState.value.username,
-                    bio = _uiState.value.bio,
-                    favoriteLocation = _uiState.value.favoriteLocation
+                    username = snapshot.username,
+                    bio = snapshot.bio,
+                    favoriteLocation = snapshot.favoriteLocation
                 )
 
-                _uiState.value = _uiState.value.copy(
-                    isSaving = false,
-                    savedMessage = if (success) "Profile saved" else null,
-                    error = if (success) null else "Failed to save profile"
-                )
+                if (success) {
+                    runCatching {
+                        tokenManager.updateAccountProfile(
+                            userId = userId,
+                            username = snapshot.username,
+                            profileImageUrl = snapshot.profileImageUrl
+                        )
+                    }
+                    _uiState.update {
+                        it.copy(
+                            isSaving = false,
+                            savedMessage = "Profile saved",
+                            error = null
+                        )
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isSaving = false,
+                            error = "Failed to save profile"
+                        )
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(
-                    isSaving = false,
-                    error = e.message ?: "Failed to save profile"
-                )
+                _uiState.update {
+                    it.copy(
+                        isSaving = false,
+                        error = e.message ?: "Failed to save profile"
+                    )
+                }
             }
         }
     }
 
     fun clearMessages() {
-        _uiState.value = _uiState.value.copy(savedMessage = null, error = null)
+        _uiState.update { it.copy(savedMessage = null, error = null) }
     }
 }

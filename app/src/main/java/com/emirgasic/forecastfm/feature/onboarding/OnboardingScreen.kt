@@ -1,8 +1,6 @@
 package com.emirgasic.forecastfm.feature.onboarding
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,7 +10,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -28,7 +28,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -36,6 +37,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.emirgasic.forecastfm.core.onboarding.OnboardingPreferences
 import com.emirgasic.forecastfm.core.ui.components.onboarding.OnboardingProgressBar
+import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
 
 @Composable
 fun OnboardingScreen(
@@ -46,25 +48,21 @@ fun OnboardingScreen(
         factory = object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 @Suppress("UNCHECKED_CAST")
-                val context = navController.context
-                return OnboardingViewModel(OnboardingPreferences(context)) as T
+                return OnboardingViewModel(OnboardingPreferences(navController.context)) as T
             }
         }
     )
 ) {
     val state by viewModel.state.collectAsState()
+    val forecastColors = LocalForecastColors.current
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(forecastColors.background)
+            .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(
-                top = 60.dp,
-                start = 20.dp,
-                end = 20.dp,
-                bottom = 20.dp
-            )
+            .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -73,40 +71,39 @@ fun OnboardingScreen(
             if (state.currentStep > 1) {
                 IconButton(
                     onClick = { viewModel.back() },
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(36.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.ArrowBack,
                         contentDescription = "Back",
-                        tint = MaterialTheme.colorScheme.onBackground
+                        tint = forecastColors.title
                     )
                 }
             } else {
-                Spacer(Modifier.size(32.dp))
+                Spacer(Modifier.size(36.dp))
             }
 
             Spacer(Modifier.weight(1f))
 
             TextButton(
-                onClick = {
-                    viewModel.skip(onDone = onFinish)
-                }
+                onClick = { viewModel.skip(onDone = onFinish) }
             ) {
                 Text(
                     text = "Skip",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = forecastColors.muted,
+                    style = MaterialTheme.typography.titleMedium
                 )
             }
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(16.dp))
 
         OnboardingProgressBar(
             currentStep = state.currentStep,
             totalSteps = viewModel.totalSteps
         )
 
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(28.dp))
 
         Column(
             modifier = Modifier
@@ -141,7 +138,7 @@ fun OnboardingScreen(
             }
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(16.dp))
 
         Button(
             onClick = {
@@ -152,17 +149,21 @@ fun OnboardingScreen(
                 }
             },
             enabled = viewModel.isCurrentStepValid(),
+            shape = RoundedCornerShape(12.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(54.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.background
+                containerColor = forecastColors.primary,
+                contentColor = Color.White,
+                disabledContainerColor = forecastColors.muted.copy(alpha = 0.35f),
+                disabledContentColor = Color.White.copy(alpha = 0.7f)
             )
         ) {
             Text(
                 text = if (state.currentStep == viewModel.totalSteps) "Finish" else "Continue",
-                style = MaterialTheme.typography.titleLarge
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
             )
         }
     }

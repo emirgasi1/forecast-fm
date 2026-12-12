@@ -8,32 +8,35 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
 
 @Composable
 fun WeatherDetailItem(
     title: String,
-    value: String
+    value: String,
+    modifier: Modifier = Modifier
 ) {
-
     val forecastColors = LocalForecastColors.current
 
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-
         Text(
             text = title,
             color = forecastColors.muted,
-            style = MaterialTheme.typography.titleMedium
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1
         )
 
         Text(
             text = value,
             color = forecastColors.title,
-            style = MaterialTheme.typography.titleMedium
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

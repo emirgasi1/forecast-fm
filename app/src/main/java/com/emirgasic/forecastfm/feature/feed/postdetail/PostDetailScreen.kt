@@ -1,5 +1,7 @@
 package com.emirgasic.forecastfm.feature.feed.postdetail
 
+import android.net.Uri
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,10 +12,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,8 +27,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -49,6 +57,7 @@ fun PostDetailScreen(
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as ForecastFmApp
+    val forecastColors = LocalForecastColors.current
 
     val resolvedViewModel: PostDetailViewModel = viewModel ?: viewModel(
         factory = object : ViewModelProvider.Factory {
@@ -68,23 +77,22 @@ fun PostDetailScreen(
     val uiState by resolvedViewModel.uiState.collectAsState()
     val isLiked by resolvedViewModel.isLiked.collectAsState()
     val isSaved by resolvedViewModel.isSaved.collectAsState()
-    val forecastColors = LocalForecastColors.current
 
     LaunchedEffect(postId) {
-        postId?.let {
-            resolvedViewModel.observeSavedState(it)
-            resolvedViewModel.loadPost(it)
+        if (!postId.isNullOrBlank()) {
+            resolvedViewModel.observeSavedState(postId)
+            resolvedViewModel.loadPost(postId)
         }
     }
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(forecastColors.background)
             .statusBarsPadding()
+            .navigationBarsPadding()
     ) {
         when (val state = uiState) {
-
             PostDetailUiState.Loading -> {
                 Box(
                     modifier = Modifier.fillMaxSize(),
@@ -114,7 +122,17 @@ fun PostDetailScreen(
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Spacer(modifier = Modifier.height(16.dp))
-                    Button(onClick = { postId?.let { resolvedViewModel.loadPost(it) } }) {
+                    Button(
+                        onClick = {
+                            if (!postId.isNullOrBlank()) {
+                                resolvedViewModel.loadPost(postId)
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = forecastColors.primary,
+                            contentColor = Color.White
+                        )
+                    ) {
                         Text("Retry")
                     }
                 }
@@ -123,26 +141,34 @@ fun PostDetailScreen(
             is PostDetailUiState.Success -> {
                 val post = state.post
                 val imageUrl = resolvedViewModel.resolveImageUrl(post.imageUrl) ?: ""
-                android.util.Log.d("PostDetailImg", "raw=${post.imageUrl} -> resolved=$imageUrl")
+                Log.d("PostDetailImg", "raw=${post.imageUrl} -> resolved=$imageUrl")
+
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 32.dp)
+                    contentPadding = PaddingValues(
+                        start = 8.dp,
+                        end = 8.dp,
+                        top = 12.dp,
+                        bottom = 32.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-
-                    item {
+                    item(key = "post_detail_back") {
                         Text(
-                            text = "Back",
+                            text = "← Back",
                             color = forecastColors.title,
                             style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
                             modifier = Modifier
-                                .padding(horizontal = 12.dp, vertical = 16.dp)
-                                .clickable {
-                                    navController.popBackStack()
-                                }
+                                .padding(horizontal = 4.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(forecastColors.card)
+                                .clickable { navController.popBackStack() }
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
                         )
                     }
 
-                    item {
+                    item(key = "post_detail_card_${post.id}") {
                         FeedPostCard(
                             profileImage = "",
                             username = "User",
@@ -159,6 +185,9 @@ fun PostDetailScreen(
                             isLiked = isLiked,
                             isSaved = isSaved,
                             onLikeClick = { resolvedViewModel.toggleLike(post.id) },
+                            onCommentClick = {
+                                navController.navigate("comments/${Uri.encode(post.id)}")
+                            },
                             onSaveClick = { resolvedViewModel.toggleSave(post.id) }
                         )
                     }

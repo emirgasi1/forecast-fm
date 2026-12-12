@@ -16,7 +16,6 @@ fun TagChip(
     text: String,
     modifier: Modifier = Modifier
 ) {
-
     val forecastColors = LocalForecastColors.current
 
     Card(
@@ -29,9 +28,9 @@ fun TagChip(
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.labelLarge,
             color = forecastColors.body,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
         )
     }
 }

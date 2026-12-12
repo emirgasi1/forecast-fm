@@ -11,10 +11,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,8 +26,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.emirgasic.forecastfm.R
@@ -33,23 +42,25 @@ import com.emirgasic.forecastfm.core.navigation.Routes
 import com.emirgasic.forecastfm.core.ui.components.auth.AuthButton
 import com.emirgasic.forecastfm.core.ui.components.auth.EmailField
 import com.emirgasic.forecastfm.core.ui.components.auth.PasswordField
+import com.emirgasic.forecastfm.data.repository.AuthRepository
 import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
 
 @Composable
 fun LoginScreen(
     navController: NavController,
-    modifier: Modifier = Modifier,
-    tokenManager: TokenManager
+    tokenManager: TokenManager,
+    modifier: Modifier = Modifier
 ) {
     val forecastColors = LocalForecastColors.current
+    val useWhiteLogo = forecastColors.background.luminance() < 0.25f
 
     val loginViewModel: LoginViewModel = viewModel(
-        factory = object : androidx.lifecycle.ViewModelProvider.Factory {
-            override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
+        factory = object : ViewModelProvider.Factory {
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 @Suppress("UNCHECKED_CAST")
                 return LoginViewModel(
                     tokenManager = tokenManager,
-                    authRepository = com.emirgasic.forecastfm.data.repository.AuthRepository(),
+                    authRepository = AuthRepository(),
                     onLoginSuccess = {
                         navController.navigate(Routes.Main) {
                             popUpTo(Routes.Login) { inclusive = true }
@@ -68,71 +79,87 @@ fun LoginScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    )  {
+            .background(forecastColors.background)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+    ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
-            modifier = modifier
+            modifier = Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.background)
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = 24.dp)
         ) {
             Image(
                 painter = painterResource(R.drawable.logo),
                 contentDescription = "Logo",
-                modifier = Modifier.size(250.dp)
-            )
-            Text(
-                text = "Welcome Back",
-                color = forecastColors.title,
-                style = MaterialTheme.typography.headlineLarge
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "Continue your Sarajevo vibe.",
-                color = forecastColors.body,
-                style = MaterialTheme.typography.titleLarge,
-                modifier = modifier.width(320.dp)
+                colorFilter = if (useWhiteLogo) ColorFilter.tint(Color.White) else null,
+                modifier = Modifier.size(220.dp)
             )
 
-            Spacer(modifier = modifier.height(24.dp))
             Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-                modifier = modifier.width(320.dp)
+                horizontalAlignment = Alignment.Start,
+                modifier = Modifier.width(320.dp)
             ) {
                 Text(
-                    text = "Email",
+                    text = "Welcome Back",
                     color = forecastColors.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = modifier.align(Alignment.Start)
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.headlineLarge
                 )
-
-                EmailField(
-                    email = email,
-                    onEmailChange = {
-                        loginViewModel.updateEmail(it)
-                    },
-                    modifier = Modifier.fillMaxWidth()
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Continue your Sarajevo vibe.",
+                    color = forecastColors.body,
+                    style = MaterialTheme.typography.titleMedium
                 )
+            }
 
-                Spacer(modifier.height(34.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
-                PasswordField(
-                    password = password,
-                    onPasswordChange = {
-                        loginViewModel.updatePassword(it)
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier.height(32.dp))
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.width(320.dp)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "Email",
+                        color = forecastColors.title,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    EmailField(
+                        email = email,
+                        onEmailChange = { loginViewModel.updateEmail(it) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "Password",
+                        color = forecastColors.title,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    PasswordField(
+                        password = password,
+                        onPasswordChange = { loginViewModel.updatePassword(it) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
 
                 if (errorMessage != null) {
                     Text(
-                        text = errorMessage ?: "",
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(bottom = 8.dp)
+                        text = errorMessage.orEmpty(),
+                        color = forecastColors.error,
+                        style = MaterialTheme.typography.bodyMedium
                     )
                 }
 
@@ -145,15 +172,14 @@ fun LoginScreen(
                     enabled = !isLoading
                 )
 
-                Spacer(modifier.height(32.dp))
-
                 Text(
                     text = "Forgot password?",
                     color = forecastColors.body,
                     style = MaterialTheme.typography.titleMedium,
-                    modifier = modifier.clickable { navController.navigate(Routes.ForgotPassword) }
+                    modifier = Modifier.clickable {
+                        navController.navigate(Routes.ForgotPassword)
+                    }
                 )
-                Spacer(modifier.height(20.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -164,29 +190,32 @@ fun LoginScreen(
                         color = forecastColors.border
                     )
                     Text(
-                        text = " OR ",
+                        text = "OR",
                         modifier = Modifier.padding(horizontal = 12.dp),
-                        color = forecastColors.muted
+                        color = forecastColors.muted,
+                        style = MaterialTheme.typography.bodySmall
                     )
                     HorizontalDivider(
                         modifier = Modifier.weight(1f),
                         color = forecastColors.border
                     )
                 }
-                Spacer(modifier.height(20.dp))
+
                 Text(
                     text = "Continue with Google",
                     color = forecastColors.body,
                     style = MaterialTheme.typography.titleMedium
                 )
-                Spacer(modifier.height(12.dp))
+
                 Text(
                     text = "Sign Up",
-                    color = MaterialTheme.colorScheme.primary,
+                    color = forecastColors.primary,
+                    fontWeight = FontWeight.SemiBold,
                     style = MaterialTheme.typography.titleMedium,
-                    modifier = modifier.clickable { navController.navigate(Routes.Register) }
+                    modifier = Modifier.clickable {
+                        navController.navigate(Routes.Register)
+                    }
                 )
-                Spacer(modifier.height(32.dp))
             }
         }
     }

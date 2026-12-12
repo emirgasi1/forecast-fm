@@ -1,14 +1,18 @@
 package com.emirgasic.forecastfm.feature.style.add
 
 import android.net.Uri
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.emirgasic.forecastfm.core.datastore.TokenManager
 import com.emirgasic.forecastfm.network.outfit.OutfitApi
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class AddOutfitState(
@@ -42,86 +46,88 @@ class AddOutfitViewModel(
     private val _createdOutfitId = MutableStateFlow<String?>(null)
     val createdOutfitId: StateFlow<String?> = _createdOutfitId.asStateFlow()
 
+    private var submitJob: Job? = null
+
     fun setImage(uri: Uri) {
-        _state.value = _state.value.copy(imageUri = uri, error = null)
+        _state.update { it.copy(imageUri = uri, error = null) }
     }
 
     fun setTitle(value: String) {
-        _state.value = _state.value.copy(title = value, error = null)
+        _state.update { it.copy(title = value, error = null) }
     }
 
     fun setWeatherCondition(value: String) {
-        _state.value = _state.value.copy(weatherCondition = value, error = null)
+        _state.update { it.copy(weatherCondition = value, error = null) }
     }
 
     fun setSeason(value: String) {
-        _state.value = _state.value.copy(season = value, error = null)
+        _state.update { it.copy(season = value, error = null) }
     }
 
     fun setStoreName(value: String) {
-        _state.value = _state.value.copy(storeName = value)
+        _state.update { it.copy(storeName = value) }
     }
 
     fun setStoreAddress(value: String) {
-        _state.value = _state.value.copy(storeAddress = value)
+        _state.update { it.copy(storeAddress = value) }
     }
 
     fun setPrice(value: String) {
-        _state.value = _state.value.copy(price = value)
+        _state.update { it.copy(price = value) }
     }
 
     fun setStorePhone(value: String) {
-        _state.value = _state.value.copy(storePhone = value)
+        _state.update { it.copy(storePhone = value) }
     }
 
     fun setProductUrl(value: String) {
-        _state.value = _state.value.copy(productUrl = value)
+        _state.update { it.copy(productUrl = value) }
     }
 
     fun submit(
         uploadImage: suspend (Uri) -> String,
         onSuccess: () -> Unit
     ) {
-        val s = _state.value
-        val imageUri = s.imageUri ?: return
+        val currentState = _state.value
+        val imageUri = currentState.imageUri ?: return
+        if (!currentState.canSubmit || currentState.isUploading || submitJob?.isActive == true) {
+            return
+        }
 
-        viewModelScope.launch {
-            _state.value = s.copy(isUploading = true, error = null)
-            android.util.Log.d("AddOutfitDebug", "Starting submit process...")
-
+        submitJob = viewModelScope.launch {
+            _state.update { it.copy(isUploading = true, error = null) }
             try {
                 val userId = tokenManager.getUserId().first()
-                    ?: throw Exception("User not logged in")
+                    ?: throw IllegalStateException("User not logged in")
 
-                android.util.Log.d("AddOutfitDebug", "Uploading image to B2...")
+                Log.d("AddOutfitDebug", "Uploading image...")
                 val uploadedUrl = uploadImage(imageUri)
-                android.util.Log.d("AddOutfitDebug", "Image uploaded successfully! Key: $uploadedUrl")
-
-                android.util.Log.d("AddOutfitDebug", "Saving outfit to database...")
+                Log.d("AddOutfitDebug", "Image uploaded: $uploadedUrl")
 
                 val created = outfitApi.createOutfit(
                     userId = userId,
                     imageUrl = uploadedUrl,
-                    title = s.title.trim(),
-                    weatherCondition = s.weatherCondition,
-                    season = s.season,
-                    storeName = s.storeName.ifBlank { null },
-                    storeAddress = s.storeAddress.ifBlank { null },
-                    price = s.price.ifBlank { null },
-                    storePhone = s.storePhone.ifBlank { null },
-                    productUrl = s.productUrl.ifBlank { null }
+                    title = currentState.title.trim(),
+                    weatherCondition = currentState.weatherCondition.trim(),
+                    season = currentState.season.trim(),
+                    storeName = currentState.storeName.trim().ifBlank { null },
+                    storeAddress = currentState.storeAddress.trim().ifBlank { null },
+                    price = currentState.price.trim().ifBlank { null },
+                    storePhone = currentState.storePhone.trim().ifBlank { null },
+                    productUrl = currentState.productUrl.trim().ifBlank { null }
                 )
-                android.util.Log.d("AddOutfitDebug", "Outfit created successfully! ID: ${created.id}")
-
+                Log.d("AddOutfitDebug", "Outfit created with ID: ${created.id}")
 
                 _createdOutfitId.value = created.id
-                _state.value = _state.value.copy(isUploading = false)
                 onSuccess()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _state.value = _state.value.copy(
-                    isUploading = false,
-                    error = e.message ?: "Failed to add outfit"
-                )
+                _state.update {
+                    it.copy(error = e.message ?: "Failed to add outfit")
+                }
+            } finally {
+                _state.update { it.copy(isUploading = false) }
             }
         }
     }

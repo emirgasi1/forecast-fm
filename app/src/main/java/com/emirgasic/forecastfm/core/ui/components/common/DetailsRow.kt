@@ -22,7 +22,6 @@ fun DetailRow(
     valueSize: TextUnit = 14.sp,
     modifier: Modifier = Modifier
 ) {
-
     val forecastColors = LocalForecastColors.current
 
     Row(
@@ -35,7 +34,7 @@ fun DetailRow(
             text = "$label: ",
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontSize = labelSize,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.SemiBold
             ),
             color = forecastColors.title
         )

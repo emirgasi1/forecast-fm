@@ -1,9 +1,12 @@
 package com.emirgasic.forecastfm.feature.locationdetails.placerecommendation
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,8 +15,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,6 +36,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -42,6 +49,7 @@ import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import com.emirgasic.forecastfm.R
 import com.emirgasic.forecastfm.core.ui.components.common.DetailRow
+import com.emirgasic.forecastfm.core.ui.components.common.LoadingScreen
 import com.emirgasic.forecastfm.core.ui.components.common.TagChip
 import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
 
@@ -58,27 +66,25 @@ fun PlaceRecommendationDetailScreen(
     val isLoading by viewModel.isLoading.collectAsState()
 
     LaunchedEffect(recommendationId) {
-        recommendationId?.let {
-            viewModel.loadRecommendation(it)
+        if (!recommendationId.isNullOrBlank()) {
+            viewModel.loadRecommendation(recommendationId)
         }
     }
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(
-                top = 60.dp,
-                start = 16.dp,
-                end = 16.dp,
-                bottom = 10.dp
-            )
+            .background(forecastColors.background)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         if (isLoading) {
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
+                LoadingScreen()
             }
         } else {
             recommendation?.let { place ->
@@ -88,28 +94,31 @@ fun PlaceRecommendationDetailScreen(
                         .verticalScroll(rememberScrollState())
                 ) {
                     Text(
-                        text = "Back",
+                        text = "← Back",
                         style = MaterialTheme.typography.titleMedium.copy(
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Medium
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.SemiBold
                         ),
                         color = forecastColors.title,
                         modifier = Modifier
-                            .padding(horizontal = 4.dp, vertical = 8.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(forecastColors.card)
                             .clickable {
                                 navController.popBackStack()
                             }
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
                     )
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(220.dp),
                         shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, forecastColors.border),
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant
+                            containerColor = forecastColors.surface
                         )
                     ) {
                         AsyncImage(
@@ -125,7 +134,7 @@ fun PlaceRecommendationDetailScreen(
                     Text(
                         text = place.name,
                         style = MaterialTheme.typography.headlineLarge.copy(
-                            fontSize = 32.sp,
+                            fontSize = 30.sp,
                             fontWeight = FontWeight.Bold
                         ),
                         color = forecastColors.title
@@ -140,7 +149,7 @@ fun PlaceRecommendationDetailScreen(
                             painter = painterResource(R.drawable.ic_nav_map_solid),
                             contentDescription = "Location",
                             modifier = Modifier.size(20.dp),
-                            tint = forecastColors.muted
+                            tint = forecastColors.primary
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
@@ -155,11 +164,16 @@ fun PlaceRecommendationDetailScreen(
                     Spacer(modifier = Modifier.height(16.dp))
 
                     Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         TagChip(text = place.category)
                         TagChip(text = place.weatherCondition)
-                        TagChip(text = place.suitableFor.joinToString(", "))
+                        if (place.suitableFor.isNotEmpty()) {
+                            TagChip(text = place.suitableFor.joinToString(", "))
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(24.dp))
@@ -199,7 +213,7 @@ fun PlaceRecommendationDetailScreen(
 
                     DetailRow(
                         label = "Suitable for",
-                        value = place.suitableFor.joinToString(", "),
+                        value = place.suitableFor.joinToString(", ").ifBlank { "Any" },
                         labelSize = 18.sp,
                         valueSize = 18.sp
                     )
@@ -217,27 +231,32 @@ fun PlaceRecommendationDetailScreen(
 
                     DetailRow(
                         label = "Age Group",
-                        value = place.ageGroup.joinToString(", "),
+                        value = place.ageGroup.joinToString(", ").ifBlank { "All Ages" },
                         labelSize = 18.sp,
                         valueSize = 18.sp
                     )
 
-                    Spacer(modifier = Modifier.height(32.dp))
+                    Spacer(modifier = Modifier.height(28.dp))
 
                     Button(
                         onClick = {
-                            val address = place.address ?: "${place.name}, ${place.location}"
-                            val uri = "geo:0,0?q=${address.replace(" ", "+")}"
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uri))
-                            context.startActivity(intent)
+                            val address = place.address?.takeIf { it.isNotBlank() }
+                                ?: "${place.name}, ${place.location}"
+                            val uri = Uri.parse("geo:0,0?q=${Uri.encode(address)}")
+                            val intent = Intent(Intent.ACTION_VIEW, uri)
+                            try {
+                                context.startActivity(intent)
+                            } catch (_: ActivityNotFoundException) {
+                                // Ignore if no maps activity is installed
+                            }
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(56.dp),
+                            .height(54.dp),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
+                            containerColor = forecastColors.primary,
+                            contentColor = Color.White
                         )
                     ) {
                         Text(
@@ -248,7 +267,7 @@ fun PlaceRecommendationDetailScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(32.dp))
+                    Spacer(modifier = Modifier.height(24.dp))
                 }
             }
         }

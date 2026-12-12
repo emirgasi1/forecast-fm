@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
@@ -15,10 +16,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -26,7 +30,6 @@ import com.emirgasic.forecastfm.core.datastore.TokenManager
 import com.emirgasic.forecastfm.core.ui.components.common.LoadingScreen
 import com.emirgasic.forecastfm.core.ui.components.common.SectionTitle
 import com.emirgasic.forecastfm.core.ui.components.music.musichistory.MusicHistoryEntryCard
-import com.emirgasic.forecastfm.data.repository.MusicHistoryRepository
 import com.emirgasic.forecastfm.di.ServiceLocator
 import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
 
@@ -37,7 +40,7 @@ fun MusicHistoryScreen(
     modifier: Modifier = Modifier,
     viewModel: MusicHistoryViewModel = viewModel(
         factory = object : ViewModelProvider.Factory {
-            override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 @Suppress("UNCHECKED_CAST")
                 return MusicHistoryViewModel(
                     tokenManager = tokenManager,
@@ -49,8 +52,11 @@ fun MusicHistoryScreen(
 ) {
     val history by viewModel.history.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
-
     val forecastColors = LocalForecastColors.current
+
+    val groupedHistory = remember(history) {
+        history.groupBy { it.section }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.loadHistory()
@@ -59,47 +65,63 @@ fun MusicHistoryScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(top = 60.dp, start = 10.dp, end = 10.dp)
+            .background(forecastColors.background)
+            .statusBarsPadding()
+            .padding(top = 16.dp, start = 10.dp, end = 10.dp)
     ) {
-        if (isLoading) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                LoadingScreen()
+        when {
+            isLoading -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    LoadingScreen()
+                }
             }
-        } else if (history.isEmpty()) {
-            Text(
-                text = "No music history yet.\nStart listening to playlists!",
-                color = forecastColors.body,
-                modifier = Modifier.padding(16.dp)
-            )
-        } else {
-            val groupedHistory = history.groupBy { it.section }
 
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .navigationBarsPadding(),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                horizontalAlignment = Alignment.Start,
-                contentPadding = PaddingValues(bottom = 24.dp)
-            ) {
-                groupedHistory.forEach { (section, entries) ->
-                    item {
-                        SectionTitle(title = section)
-                    }
+            history.isEmpty() -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "No music history yet.\nStart listening to playlists!",
+                        color = forecastColors.muted,
+                        style = MaterialTheme.typography.bodyLarge,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
 
-                    items(entries) { entry ->
-                        MusicHistoryEntryCard(
-                            playlist = entry.title,
-                            weatherIcon = painterResource(entry.weatherIcon),
-                            weather = entry.weather,
-                            temperature = entry.temperature,
-                            location = entry.location,
-                            time = entry.time
-                        )
+            else -> {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .navigationBarsPadding(),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    horizontalAlignment = Alignment.Start,
+                    contentPadding = PaddingValues(bottom = 84.dp)
+                ) {
+                    groupedHistory.forEach { (section, entries) ->
+                        item(key = "section_$section") {
+                            SectionTitle(title = section)
+                        }
+
+                        items(
+                            items = entries,
+                            key = { entry -> "${section}_${entry.title}_${entry.time}" }
+                        ) { entry ->
+                            MusicHistoryEntryCard(
+                                playlist = entry.title,
+                                weatherIcon = painterResource(entry.weatherIcon),
+                                weather = entry.weather,
+                                temperature = entry.temperature,
+                                location = entry.location,
+                                time = entry.time
+                            )
+                        }
                     }
                 }
             }

@@ -1,11 +1,14 @@
 package com.emirgasic.forecastfm.feature.settings
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -17,6 +20,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -35,21 +40,28 @@ fun AdminPinDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = forecastColors.card,
+        shape = RoundedCornerShape(18.dp),
         titleContentColor = forecastColors.title,
         textContentColor = forecastColors.body,
         title = {
             Text(
                 text = "Admin Access",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
                 color = forecastColors.title
             )
         },
         text = {
-            Column {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Text(
-                    text = "Enter admin PIN",
+                    text = "Enter admin PIN to continue.",
+                    style = MaterialTheme.typography.bodyMedium,
                     color = forecastColors.body
                 )
-                Spacer(Modifier.height(12.dp))
+
                 OutlinedTextField(
                     value = pin,
                     onValueChange = {
@@ -58,21 +70,42 @@ fun AdminPinDialog(
                     },
                     singleLine = true,
                     isError = error,
+                    shape = RoundedCornerShape(12.dp),
+                    placeholder = {
+                        Text(
+                            text = "PIN",
+                            color = forecastColors.muted
+                        )
+                    },
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = forecastColors.surface,
+                        unfocusedContainerColor = forecastColors.surface,
+                        errorContainerColor = forecastColors.surface,
                         focusedTextColor = forecastColors.title,
                         unfocusedTextColor = forecastColors.title,
+                        errorTextColor = forecastColors.title,
                         focusedBorderColor = forecastColors.primary,
                         unfocusedBorderColor = forecastColors.border,
-                        cursorColor = forecastColors.primary
+                        errorBorderColor = forecastColors.error,
+                        cursorColor = forecastColors.primary,
+                        errorCursorColor = forecastColors.error
                     )
                 )
+
+                if (error) {
+                    Text(
+                        text = "Incorrect PIN. Try again.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = forecastColors.error
+                    )
+                }
             }
         },
         confirmButton = {
-            TextButton(
+            Button(
                 onClick = {
                     if (onSubmit(pin)) {
                         onDismiss()
@@ -80,11 +113,18 @@ fun AdminPinDialog(
                         error = true
                         pin = ""
                     }
-                }
+                },
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.height(40.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = forecastColors.primary,
+                    contentColor = Color.White
+                )
             ) {
                 Text(
                     text = "Unlock",
-                    color = forecastColors.primary
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
         },
@@ -92,6 +132,7 @@ fun AdminPinDialog(
             TextButton(onClick = onDismiss) {
                 Text(
                     text = "Cancel",
+                    style = MaterialTheme.typography.labelLarge,
                     color = forecastColors.muted
                 )
             }

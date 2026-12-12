@@ -1,11 +1,14 @@
 package com.emirgasic.forecastfm.core.ui.components.feed.comment
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -25,8 +28,8 @@ fun CommentInputField(
     onValueChange: (String) -> Unit,
     onSendClick: () -> Unit
 ) {
-
     val forecastColors = LocalForecastColors.current
+    val canSend = value.isNotBlank()
 
     Surface(
         color = forecastColors.background,
@@ -34,43 +37,50 @@ fun CommentInputField(
             .fillMaxWidth()
             .navigationBarsPadding()
     ) {
-        OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
-            placeholder = {
-                Text(
-                    text = "Add a comment...",
-                    color = forecastColors.muted
-                )
-            },
-            trailingIcon = {
-                IconButton(
-                    onClick = onSendClick
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Send,
-                        contentDescription = "Send",
-                        tint = forecastColors.primary,
-                        modifier = Modifier.size(22.dp)
+        Column(modifier = Modifier.fillMaxWidth()) {
+            HorizontalDivider(color = forecastColors.border)
+
+            OutlinedTextField(
+                value = value,
+                onValueChange = onValueChange,
+                placeholder = {
+                    Text(
+                        text = "Add a comment...",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = forecastColors.muted
                     )
-                }
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    horizontal = 10.dp,
-                    vertical = 8.dp
-                ),
-            singleLine = true,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                cursorColor = MaterialTheme.colorScheme.primary,
-                focusedPlaceholderColor = forecastColors.muted,
-                unfocusedPlaceholderColor = forecastColors.muted
+                },
+                trailingIcon = {
+                    IconButton(
+                        onClick = onSendClick,
+                        enabled = canSend
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Send,
+                            contentDescription = "Send",
+                            tint = if (canSend) forecastColors.primary else forecastColors.muted,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                },
+                shape = RoundedCornerShape(20.dp),
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = forecastColors.card,
+                    unfocusedContainerColor = forecastColors.card,
+                    focusedBorderColor = forecastColors.primary,
+                    unfocusedBorderColor = forecastColors.border,
+                    focusedTextColor = forecastColors.title,
+                    unfocusedTextColor = forecastColors.title,
+                    cursorColor = forecastColors.primary,
+                    focusedPlaceholderColor = forecastColors.muted,
+                    unfocusedPlaceholderColor = forecastColors.muted
+                )
             )
-        )
+        }
     }
 }

@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.emirgasic.forecastfm.core.ui.modifiers.pressScale
 import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
@@ -28,21 +29,20 @@ fun ExternalMusicLinkCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {}
 ) {
-
     val forecastColors = LocalForecastColors.current
 
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .pressScale {
-                onClick()
-            }
             .shadow(
                 elevation = 3.dp,
                 shape = MaterialTheme.shapes.medium,
                 ambientColor = forecastColors.shadow.copy(alpha = 0.25f),
                 spotColor = forecastColors.shadow.copy(alpha = 0.4f)
-            ),
+            )
+            .pressScale {
+                onClick()
+            },
         shape = MaterialTheme.shapes.medium,
         border = BorderStroke(1.dp, forecastColors.border),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -50,14 +50,12 @@ fun ExternalMusicLinkCard(
             containerColor = forecastColors.card
         )
     ) {
-
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-
             Icon(
                 painter = icon,
                 contentDescription = null,
@@ -70,7 +68,9 @@ fun ExternalMusicLinkCard(
             Text(
                 text = title,
                 color = forecastColors.title,
-                style = MaterialTheme.typography.titleMedium
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

@@ -1,6 +1,5 @@
 package com.emirgasic.forecastfm.feature.weather
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,17 +7,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,7 +24,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -36,7 +33,8 @@ import androidx.navigation.NavController
 import com.emirgasic.forecastfm.core.ui.components.common.LoadingScreen
 import com.emirgasic.forecastfm.core.ui.components.common.SectionTitle
 import com.emirgasic.forecastfm.core.ui.components.weather.CurrentWeatherCard
-import com.emirgasic.forecastfm.core.ui.components.weather.ForecastRowItem
+import com.emirgasic.forecastfm.core.ui.components.weather.ForecastEntry
+import com.emirgasic.forecastfm.core.ui.components.weather.ForecastListCard
 import com.emirgasic.forecastfm.core.ui.components.weather.WeatherDetailsCard
 import com.emirgasic.forecastfm.di.ServiceLocator
 import com.emirgasic.forecastfm.network.location.LocationResponse
@@ -58,7 +56,7 @@ fun WeatherScreen(
         }
     )
 ) {
-    var location by remember { mutableStateOf<LocationResponse?>(null) }
+    var activeLocation by remember { mutableStateOf<LocationResponse?>(null) }
 
     val weather by viewModel.weather.collectAsState()
     val hourlyForecast by viewModel.hourlyForecast.collectAsState()
@@ -67,19 +65,39 @@ fun WeatherScreen(
 
     val forecastColors = LocalForecastColors.current
 
+    fun refreshWeather() {
+        val loc = activeLocation
+        if (loc != null) {
+            viewModel.loadWeather(
+                location = loc.name,
+                latitude = loc.latitude,
+                longitude = loc.longitude
+            )
+        } else {
+            viewModel.loadWeather(
+                location = "Sarajevo",
+                latitude = 43.8563,
+                longitude = 18.4131
+            )
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        refreshWeather()
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(forecastColors.background)
+            .statusBarsPadding()
             .padding(
-                top = 60.dp,
+                top = 16.dp,
                 start = 10.dp,
                 end = 10.dp
             )
     ) {
-
         when (uiState) {
-
             WeatherUiState.LOADING -> {
                 Box(
                     modifier = Modifier.fillMaxSize(),
@@ -97,7 +115,6 @@ fun WeatherScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-
                     Text(
                         text = "Unable to load weather",
                         color = forecastColors.title,
@@ -114,40 +131,27 @@ fun WeatherScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    Button(
-                        onClick = {
-                            location?.let {
-                                viewModel.loadWeather(
-                                    location = it.name,
-                                    latitude = it.latitude,
-                                    longitude = it.longitude
-                                )
-                            }
-                        }
-                    ) {
+                    Button(onClick = { refreshWeather() }) {
                         Text("Retry")
                     }
                 }
             }
 
             WeatherUiState.SUCCESS -> {
-
                 weather?.let { currentWeather ->
-
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxSize()
                             .navigationBarsPadding(),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                         horizontalAlignment = Alignment.Start,
-                        contentPadding = PaddingValues(bottom = 24.dp)
+                        contentPadding = PaddingValues(bottom = 84.dp)
                     ) {
-
-                        item {
+                        item(key = "today_title") {
                             SectionTitle(title = "Today's Weather")
                         }
 
-                        item {
+                        item(key = "current_weather_card") {
                             CurrentWeatherCard(
                                 weatherIcon = painterResource(currentWeather.icon),
                                 temperature = currentWeather.temperature,
@@ -157,7 +161,7 @@ fun WeatherScreen(
                             )
                         }
 
-                        item {
+                        item(key = "weather_details_card") {
                             WeatherDetailsCard(
                                 feelsLike = currentWeather.feelsLike,
                                 humidity = currentWeather.humidity,
@@ -167,86 +171,36 @@ fun WeatherScreen(
                             )
                         }
 
-                        item {
+                        item(key = "hourly_title") {
                             SectionTitle(title = "Hourly Forecast")
                         }
 
-                        item {
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .shadow(
-                                        elevation = 3.dp,
-                                        shape = MaterialTheme.shapes.medium,
-                                        ambientColor = forecastColors.shadow.copy(alpha = 0.25f),
-                                        spotColor = forecastColors.shadow.copy(alpha = 0.4f)
-                                    ),
-                                shape = MaterialTheme.shapes.medium,
-                                colors = CardDefaults.cardColors(
-                                    containerColor = forecastColors.card
-                                ),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                                border = BorderStroke(1.dp, forecastColors.border)
-                            ) {
-
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(forecastColors.card)
-                                        .padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-
-                                    hourlyForecast.forEach {
-                                        ForecastRowItem(
-                                            title = it.time,
-                                            icon = painterResource(it.icon),
-                                            temperature = it.temperature
-                                        )
-                                    }
+                        item(key = "hourly_card") {
+                            ForecastListCard(
+                                entries = hourlyForecast.map {
+                                    ForecastEntry(
+                                        title = it.time,
+                                        iconRes = it.icon,
+                                        temperature = it.temperature
+                                    )
                                 }
-                            }
+                            )
                         }
 
-                        item {
+                        item(key = "daily_title") {
                             SectionTitle(title = "Next 5 Days")
                         }
 
-                        item {
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .shadow(
-                                        elevation = 3.dp,
-                                        shape = MaterialTheme.shapes.medium,
-                                        ambientColor = forecastColors.shadow.copy(alpha = 0.25f),
-                                        spotColor = forecastColors.shadow.copy(alpha = 0.4f)
-                                    ),
-                                shape = MaterialTheme.shapes.medium,
-                                colors = CardDefaults.cardColors(
-                                    containerColor = forecastColors.card
-                                ),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                                border = BorderStroke(1.dp, forecastColors.border)
-                            ) {
-
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(forecastColors.card)
-                                        .padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-
-                                    dailyForecast.forEach {
-                                        ForecastRowItem(
-                                            title = it.time,
-                                            icon = painterResource(it.icon),
-                                            temperature = it.temperature
-                                        )
-                                    }
+                        item(key = "daily_card") {
+                            ForecastListCard(
+                                entries = dailyForecast.map {
+                                    ForecastEntry(
+                                        title = it.time,
+                                        iconRes = it.icon,
+                                        temperature = it.temperature
+                                    )
                                 }
-                            }
+                            )
                         }
                     }
                 }

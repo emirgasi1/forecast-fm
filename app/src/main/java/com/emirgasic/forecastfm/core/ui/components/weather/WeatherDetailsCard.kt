@@ -1,7 +1,6 @@
 package com.emirgasic.forecastfm.core.ui.components.weather
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,7 +23,6 @@ fun WeatherDetailsCard(
     airQuality: String,
     modifier: Modifier = Modifier
 ) {
-
     val forecastColors = LocalForecastColors.current
 
     Card(
@@ -43,15 +41,12 @@ fun WeatherDetailsCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         border = BorderStroke(1.dp, forecastColors.border)
     ) {
-
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(forecastColors.card)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-
             WeatherDetailItem(
                 title = "Feels Like",
                 value = feelsLike

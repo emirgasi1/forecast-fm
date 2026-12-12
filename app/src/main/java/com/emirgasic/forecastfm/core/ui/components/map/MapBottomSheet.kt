@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +32,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
 
 @Composable
 fun MapBottomSheet(
@@ -40,11 +41,13 @@ fun MapBottomSheet(
 ) {
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
+    val forecastColors = LocalForecastColors.current
 
     val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val handleHeight = 40.dp
     val collapsedHeight = handleHeight + navBarBottomPadding
     val expandedHeight = (configuration.screenHeightDp.dp * 0.55f) + navBarBottomPadding
+    val sheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
 
     var isExpanded by remember { mutableStateOf(false) }
     var dragDeltaDp by remember { mutableStateOf(0.dp) }
@@ -64,14 +67,13 @@ fun MapBottomSheet(
         modifier = modifier
             .fillMaxWidth()
             .height(animatedHeight)
-            .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .navigationBarsPadding()
+            .clip(sheetShape)
+            .background(forecastColors.card)
+            .border(width = 1.dp, color = forecastColors.border, shape = sheetShape)
     ) {
         Column(
             modifier = Modifier.fillMaxSize()
         ) {
-            // Clickable + draggable top handle bar (only visible part when collapsed)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -115,7 +117,6 @@ fun MapBottomSheet(
                 )
             }
 
-            // Hidden until expanded
             AnimatedVisibility(
                 visible = animatedHeight > collapsedHeight + 16.dp,
                 enter = fadeIn(tween(150)),

@@ -1,27 +1,32 @@
 package com.emirgasic.forecastfm.core.ui.components.music.playlist
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,7 +34,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -51,7 +56,6 @@ fun PlaylistHeaderCard(
     onFavoriteClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-
     val forecastColors = LocalForecastColors.current
 
     Card(
@@ -60,8 +64,8 @@ fun PlaylistHeaderCard(
             .shadow(
                 elevation = 4.dp,
                 shape = MaterialTheme.shapes.medium,
-                ambientColor = forecastColors.shadow.copy(alpha = 0.3f),
-                spotColor = forecastColors.shadow.copy(alpha = 0.45f)
+                ambientColor = forecastColors.shadow.copy(alpha = 0.28f),
+                spotColor = forecastColors.shadow.copy(alpha = 0.42f)
             ),
         shape = MaterialTheme.shapes.medium,
         border = BorderStroke(1.dp, forecastColors.border),
@@ -70,131 +74,150 @@ fun PlaylistHeaderCard(
             containerColor = forecastColors.card
         )
     ) {
-
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(forecastColors.card)
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f)
-                    .clip(MaterialTheme.shapes.medium)
-                    .border(
-                        width = 1.dp,
-                        color = forecastColors.border,
-                        shape = MaterialTheme.shapes.medium
-                    ),
-                contentAlignment = Alignment.Center
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.Top
             ) {
-                if (album.isNullOrBlank()) {
-                    Icon(
-                        painter = painterResource(R.drawable.disc_album),
-                        contentDescription = "Album placeholder",
-                        modifier = Modifier.size(96.dp),
-                        tint = forecastColors.muted
-                    )
-                } else {
-                    AsyncImage(
-                        model = album,
-                        contentDescription = "Album cover",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
+                Box(
+                    modifier = Modifier
+                        .size(104.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(forecastColors.surface)
+                        .border(
+                            width = 1.dp,
+                            color = forecastColors.border,
+                            shape = RoundedCornerShape(14.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (album.isNullOrBlank()) {
+                        Icon(
+                            painter = painterResource(R.drawable.disc_album),
+                            contentDescription = "Playlist cover",
+                            modifier = Modifier.size(48.dp),
+                            tint = forecastColors.muted
+                        )
+                    } else {
+                        AsyncImage(
+                            model = album,
+                            contentDescription = title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                            error = painterResource(R.drawable.disc_album)
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = forecastColors.title,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .padding(start = 8.dp)
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(forecastColors.surface)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = onFavoriteClick
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (isFavorite) {
+                                    Icons.Filled.Favorite
+                                } else {
+                                    Icons.Outlined.FavoriteBorder
+                                },
+                                contentDescription = if (isFavorite) "Remove favorite" else "Add favorite",
+                                tint = if (isFavorite) forecastColors.error else forecastColors.title,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "$genre · $mood",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = forecastColors.muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
-            Text(
-                text = title,
-                color = forecastColors.title,
-                style = MaterialTheme.typography.titleLarge,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth()
-            )
+            HorizontalDivider(color = forecastColors.border)
 
             Row(
-                horizontalArrangement = Arrangement.Center,
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = forecastColors.surface
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            painter = weatherIcon,
+                            contentDescription = weather,
+                            modifier = Modifier.size(16.dp),
+                            tint = forecastColors.primary
+                        )
+                        Text(
+                            text = "$weather · $temperature",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = forecastColors.title,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
 
-                Text(
-                    text = genre,
-                    color = forecastColors.body,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-
-                Spacer(Modifier.width(8.dp))
-
-                Text(
-                    text = "•",
-                    color = forecastColors.muted
-                )
-
-                Spacer(Modifier.width(8.dp))
-
-                Text(
-                    text = mood,
-                    color = forecastColors.body,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-
-                Image(
-                    painter = weatherIcon,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-
-                Text(
-                    text = weather,
-                    color = forecastColors.body,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-
-                Text(
-                    text = temperature,
-                    color = forecastColors.body,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-
-                Image(
-                    painter = locationIcon,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-
-                Text(
-                    text = location,
-                    color = forecastColors.body,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-
-                IconButton(
-                    onClick = onFavoriteClick
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Icon(
-                        painter = painterResource(
-                            if (isFavorite) R.drawable.ic_nav_feed_solid else R.drawable.ic_nav_feed_outline
-                        ),
-                        contentDescription = if (isFavorite) {
-                            "Remove from favorites"
-                        } else {
-                            "Add to favorites"
-                        },
-                        tint = if (isFavorite) forecastColors.primary else forecastColors.muted,
-                        modifier = Modifier.size(22.dp)
+                        painter = locationIcon,
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp),
+                        tint = forecastColors.muted
+                    )
+                    Text(
+                        text = location,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = forecastColors.muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

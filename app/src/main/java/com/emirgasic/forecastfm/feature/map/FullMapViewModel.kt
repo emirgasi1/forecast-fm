@@ -10,6 +10,7 @@ import com.emirgasic.forecastfm.data.repository.BusStationRepository
 import com.emirgasic.forecastfm.data.repository.LocationRepository
 import com.emirgasic.forecastfm.data.repository.PlaceRepository
 import com.emirgasic.forecastfm.network.location.LocationResponse
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,7 +36,6 @@ class FullMapViewModel(
 
     private val _filteredMarkers = MutableStateFlow<List<MapMarker>>(emptyList())
 
-    // 🔴 changed to single String
     private val _markerGeoJson = MutableStateFlow("""{"type":"FeatureCollection","features":[]}""")
     val markerGeoJson: StateFlow<String> = _markerGeoJson.asStateFlow()
 
@@ -52,16 +52,14 @@ class FullMapViewModel(
         setOf(
             "Neighborhoods", "Food & Drink", "Bars & Nightlife", "Shopping",
             "Accommodation", "Health", "Finance & Post", "Culture & Education",
-            "Parks & Nature", "Worship", "Transit", "Emergency","Others"
+            "Parks & Nature", "Worship", "Transit", "Emergency", "Others"
         )
     )
-
     val enabledLayers: StateFlow<Set<String>> = _enabledLayers.asStateFlow()
 
     private val _venueCategoryFilter = MutableStateFlow<String?>(null)
     val venueCategoryFilter: StateFlow<String?> = _venueCategoryFilter.asStateFlow()
 
-    // Category -> group mapping (consistent with your original logic)
     private val layerGroups: Map<String, Set<String>> = mapOf(
         "Neighborhoods" to setOf("suburb", "neighbourhood", "quarter", "general"),
         "Food & Drink" to setOf("cafe", "internet_cafe", "restaurant", "fast_food", "bakery"),
@@ -85,7 +83,6 @@ class FullMapViewModel(
     )
 
     init {
-        // 👈 Observe Room for Locations
         locationRepository.getLocalLocations()
             .onEach { locations ->
                 _locations.value = locations
@@ -93,7 +90,6 @@ class FullMapViewModel(
             }
             .launchIn(viewModelScope)
 
-        // 👈 Observe Room for Places
         placeRepository.getLocalPlaces()
             .onEach { places ->
                 _places.value = places
@@ -101,18 +97,32 @@ class FullMapViewModel(
             }
             .launchIn(viewModelScope)
 
-        // 👈 Sync to network in background
         viewModelScope.launch {
-            try { locationRepository.syncLocationsFromApi() } catch (_: Exception) {}
-            try { placeRepository.syncPlacesFromApi() } catch (_: Exception) {}
+            try {
+                locationRepository.syncLocationsFromApi()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+
+            try {
+                placeRepository.syncPlacesFromApi()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
         }
     }
+
     fun loadPlaces() {
         viewModelScope.launch {
             try {
                 _places.value = placeRepository.getAllPlaces()
                 rebuildMarkers()
-            } catch (_: Exception) {}
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -121,11 +131,17 @@ class FullMapViewModel(
             try {
                 _busStations.value = busStationRepository.getAllBusStations()
                 rebuildMarkers()
-            } catch (_: Exception) {}
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
         }
     }
 
     private fun rebuildMarkers() {
+        val selectedLocationId = _selectedLocation.value?.id
+        val selectedPlaceId = _selectedPlace.value?.id
+
         val locationMarkers = _locations.value.map { location ->
             MapMarker(
                 id = location.id,
@@ -134,22 +150,31 @@ class FullMapViewModel(
                 longitude = location.longitude,
                 type = "venue",
                 category = location.category,
-                isSelected = location.id == _selectedLocation.value?.id
+                isSelected = location.id == selectedLocationId
             )
         }
 
         val placeMarkers = _places.value.map { place ->
             MapMarker(
-                id = place.id, name = place.name, latitude = place.latitude, longitude = place.longitude,
-                type = "place", category = PlaceRanker.canonicalCategory(place.category) ?: "general",
-                isSelected = place.id == _selectedPlace.value?.id
+                id = place.id,
+                name = place.name,
+                latitude = place.latitude,
+                longitude = place.longitude,
+                type = "place",
+                category = PlaceRanker.canonicalCategory(place.category) ?: "general",
+                isSelected = place.id == selectedPlaceId
             )
         }
 
         val busStationMarkers = _busStations.value.map { station ->
             MapMarker(
-                id = station.id, name = station.name, latitude = station.latitude, longitude = station.longitude,
-                type = "bus_station", category = "bus_stop", isSelected = false
+                id = station.id,
+                name = station.name,
+                latitude = station.latitude,
+                longitude = station.longitude,
+                type = "bus_station",
+                category = "bus_stop",
+                isSelected = false
             )
         }
 
@@ -158,16 +183,14 @@ class FullMapViewModel(
     }
 
     private fun categoryEnabled(category: String): Boolean {
-        val group = layerGroups.entries.firstOrNull { category in it.value }?.key
-            ?: "Others"
+        val group = layerGroups.entries.firstOrNull { category in it.value }?.key ?: "Others"
         return group in _enabledLayers.value
     }
 
     private fun applyFilters() {
         val query = _searchQuery.value.trim()
         val canonical = PlaceRanker.canonicalCategory(_venueCategoryFilter.value)
-        val categories = _filteredMarkers.value.map { it.category }.distinct()
-        android.util.Log.d("MapCategories", "Categories: $categories")
+
         val filtered = _filteredMarkers.value.filter { marker ->
             if (!categoryEnabled(marker.category)) return@filter false
             if (marker.type == "place" && canonical != null && marker.category != canonical) return@filter false
@@ -204,7 +227,11 @@ class FullMapViewModel(
     }
 
     fun setVenueCategoryFilter(category: String?) {
-        _venueCategoryFilter.value = if (category.isNullOrBlank() || category.equals("All", ignoreCase = true)) null else category
+        _venueCategoryFilter.value = if (category.isNullOrBlank() || category.equals("All", ignoreCase = true)) {
+            null
+        } else {
+            category
+        }
         _selectedPlace.value = null
         applyFilters()
     }

@@ -45,21 +45,20 @@ fun SimilarPlaylistCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {}
 ) {
-
     val forecastColors = LocalForecastColors.current
 
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .pressScale {
-                onClick()
-            }
             .shadow(
                 elevation = 3.dp,
                 shape = MaterialTheme.shapes.medium,
                 ambientColor = forecastColors.shadow.copy(alpha = 0.25f),
                 spotColor = forecastColors.shadow.copy(alpha = 0.4f)
-            ),
+            )
+            .pressScale {
+                onClick()
+            },
         shape = MaterialTheme.shapes.medium,
         border = BorderStroke(1.dp, forecastColors.border),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -67,7 +66,6 @@ fun SimilarPlaylistCard(
             containerColor = forecastColors.card
         )
     ) {
-
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -75,7 +73,6 @@ fun SimilarPlaylistCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-
             Box(
                 modifier = Modifier
                     .size(96.dp)
@@ -99,7 +96,8 @@ fun SimilarPlaylistCard(
                         model = albumUrl,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize(),
+                        error = painterResource(R.drawable.disc_album)
                     )
                 }
             }
@@ -108,7 +106,6 @@ fun SimilarPlaylistCard(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-
                 Text(
                     text = title,
                     maxLines = 1,

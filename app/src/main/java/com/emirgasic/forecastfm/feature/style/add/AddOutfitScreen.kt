@@ -3,9 +3,10 @@ package com.emirgasic.forecastfm.feature.style.add
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -15,8 +16,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -43,8 +47,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -62,22 +68,24 @@ fun AddOutfitScreen(
     navController: NavController,
     tokenManager: TokenManager,
     modifier: Modifier = Modifier,
-    viewModel: AddOutfitViewModel = viewModel(
+    viewModel: AddOutfitViewModel? = null
+) {
+    val context = LocalContext.current
+    val outfitApi = remember { OutfitApi() }
+    val resolvedViewModel: AddOutfitViewModel = viewModel ?: viewModel(
         factory = object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 @Suppress("UNCHECKED_CAST")
                 return AddOutfitViewModel(
                     tokenManager = tokenManager,
-                    outfitApi = OutfitApi()
+                    outfitApi = outfitApi
                 ) as T
             }
         }
     )
-) {
-    val context = LocalContext.current
-    val outfitApi = remember { OutfitApi() }
-    val state by viewModel.state.collectAsState()
-    val createdOutfitId by viewModel.createdOutfitId.collectAsState()
+
+    val state by resolvedViewModel.state.collectAsState()
+    val createdOutfitId by resolvedViewModel.createdOutfitId.collectAsState()
 
     var weatherExpanded by rememberSaveable { mutableStateOf(false) }
     var seasonExpanded by rememberSaveable { mutableStateOf(false) }
@@ -90,9 +98,7 @@ fun AddOutfitScreen(
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
-        uri?.let {
-            viewModel.setImage(it)
-        }
+        uri?.let { resolvedViewModel.setImage(it) }
     }
 
     LaunchedEffect(createdOutfitId) {
@@ -121,37 +127,35 @@ fun AddOutfitScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(
-                top = 60.dp,
-                start = 16.dp,
-                end = 16.dp
-            )
+            .background(forecastColors.background)
+            .statusBarsPadding()
+            .navigationBarsPadding()
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "Back",
+                text = "← Back",
                 style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = forecastColors.title,
                 modifier = Modifier
-                    .padding(horizontal = 4.dp, vertical = 8.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(forecastColors.card)
                     .clickable { navController.popBackStack() }
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
             )
-
-            Spacer(modifier = Modifier.height(8.dp))
 
             Text(
                 text = "Add Outfit",
                 style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = forecastColors.title
             )
-
-            Spacer(modifier = Modifier.height(20.dp))
 
             Card(
                 modifier = Modifier
@@ -171,7 +175,7 @@ fun AddOutfitScreen(
                         )
                     },
                 shape = RoundedCornerShape(16.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, forecastColors.border),
+                border = BorderStroke(1.dp, forecastColors.border),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = forecastColors.card
@@ -198,19 +202,15 @@ fun AddOutfitScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
-
             OutlinedTextField(
                 value = state.title,
-                onValueChange = { viewModel.setTitle(it) },
+                onValueChange = { resolvedViewModel.setTitle(it) },
                 label = { Text("Title") },
                 placeholder = { Text("e.g. Sunny City Casual") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 colors = fieldColors
             )
-
-            Spacer(modifier = Modifier.height(12.dp))
 
             ExposedDropdownMenuBox(
                 expanded = weatherExpanded,
@@ -237,19 +237,15 @@ fun AddOutfitScreen(
                 ) {
                     weatherOptions.forEach { option ->
                         DropdownMenuItem(
-                            text = {
-                                Text(option, color = forecastColors.title)
-                            },
+                            text = { Text(option, color = forecastColors.title) },
                             onClick = {
-                                viewModel.setWeatherCondition(option)
+                                resolvedViewModel.setWeatherCondition(option)
                                 weatherExpanded = false
                             }
                         )
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.height(12.dp))
 
             ExposedDropdownMenuBox(
                 expanded = seasonExpanded,
@@ -276,11 +272,9 @@ fun AddOutfitScreen(
                 ) {
                     seasonOptions.forEach { option ->
                         DropdownMenuItem(
-                            text = {
-                                Text(option, color = forecastColors.title)
-                            },
+                            text = { Text(option, color = forecastColors.title) },
                             onClick = {
-                                viewModel.setSeason(option)
+                                resolvedViewModel.setSeason(option)
                                 seasonExpanded = false
                             }
                         )
@@ -288,11 +282,9 @@ fun AddOutfitScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
             OutlinedTextField(
                 value = state.storeName,
-                onValueChange = { viewModel.setStoreName(it) },
+                onValueChange = { resolvedViewModel.setStoreName(it) },
                 label = { Text("Store (optional)") },
                 placeholder = { Text("e.g. Zara") },
                 singleLine = true,
@@ -300,11 +292,9 @@ fun AddOutfitScreen(
                 colors = fieldColors
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
-
             OutlinedTextField(
                 value = state.storeAddress,
-                onValueChange = { viewModel.setStoreAddress(it) },
+                onValueChange = { resolvedViewModel.setStoreAddress(it) },
                 label = { Text("Store address (optional)") },
                 placeholder = { Text("e.g. Sarajevo City Center") },
                 singleLine = true,
@@ -312,11 +302,9 @@ fun AddOutfitScreen(
                 colors = fieldColors
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
-
             OutlinedTextField(
                 value = state.price,
-                onValueChange = { viewModel.setPrice(it) },
+                onValueChange = { resolvedViewModel.setPrice(it) },
                 label = { Text("Price range (optional)") },
                 placeholder = { Text("e.g. 60-100 KM") },
                 singleLine = true,
@@ -324,22 +312,19 @@ fun AddOutfitScreen(
                 colors = fieldColors
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
-
             OutlinedTextField(
                 value = state.storePhone,
-                onValueChange = { viewModel.setStorePhone(it) },
+                onValueChange = { resolvedViewModel.setStorePhone(it) },
                 label = { Text("Store phone (optional)") },
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 modifier = Modifier.fillMaxWidth(),
                 colors = fieldColors
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
-
             OutlinedTextField(
                 value = state.productUrl,
-                onValueChange = { viewModel.setProductUrl(it) },
+                onValueChange = { resolvedViewModel.setProductUrl(it) },
                 label = { Text("Product link (optional)") },
                 placeholder = { Text("https://...") },
                 singleLine = true,
@@ -348,7 +333,6 @@ fun AddOutfitScreen(
             )
 
             if (state.error != null) {
-                Spacer(modifier = Modifier.height(12.dp))
                 Text(
                     text = state.error ?: "",
                     color = forecastColors.error,
@@ -356,11 +340,11 @@ fun AddOutfitScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             Button(
                 onClick = {
-                    viewModel.submit(
+                    resolvedViewModel.submit(
                         uploadImage = { uri ->
                             outfitApi.uploadOutfitImage(
                                 contentResolver = context.contentResolver,
@@ -368,7 +352,9 @@ fun AddOutfitScreen(
                             )
                         },
                         onSuccess = {
-                            navController.previousBackStackEntry?.savedStateHandle?.set("refresh_style", true)
+                            navController.previousBackStackEntry
+                                ?.savedStateHandle
+                                ?.set("refresh_style", true)
                             navController.popBackStack()
                         }
                     )
@@ -376,17 +362,18 @@ fun AddOutfitScreen(
                 enabled = state.canSubmit && !state.isUploading,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp),
+                    .height(52.dp),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = forecastColors.primary,
-                    contentColor = MaterialTheme.colorScheme.background
+                    contentColor = Color.White
                 )
             ) {
                 if (state.isUploading) {
                     CircularProgressIndicator(
-                        modifier = Modifier.height(24.dp),
-                        color = MaterialTheme.colorScheme.background
+                        modifier = Modifier.size(22.dp),
+                        color = Color.White,
+                        strokeWidth = 2.5.dp
                     )
                 } else {
                     Text(
@@ -396,7 +383,7 @@ fun AddOutfitScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(12.dp))
         }
     }
 }

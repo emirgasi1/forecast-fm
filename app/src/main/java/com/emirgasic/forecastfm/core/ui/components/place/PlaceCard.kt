@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Home
@@ -23,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
 
@@ -107,13 +110,13 @@ fun PlaceCard(
                     Icon(
                         imageVector = Icons.Default.AccessTime,
                         contentDescription = "Opening hours",
-                        modifier = Modifier.size(16.dp),
-                        tint = forecastColors.muted
+                        modifier = Modifier.size(18.dp),
+                        tint = forecastColors.secondary
                     )
                     Text(
                         text = formattedHours,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = forecastColors.muted
+                        color = forecastColors.body
                     )
                 }
             }
@@ -125,13 +128,13 @@ fun PlaceCard(
                 Icon(
                     imageVector = if (outdoorSeating) Icons.Default.WbSunny else Icons.Default.Home,
                     contentDescription = if (outdoorSeating) "Outdoor seating" else "Indoor seating",
-                    modifier = Modifier.size(16.dp),
-                    tint = if (outdoorSeating) forecastColors.primary else forecastColors.muted
+                    modifier = Modifier.size(18.dp),
+                    tint = if (outdoorSeating) forecastColors.accent else forecastColors.primary
                 )
                 Text(
                     text = if (outdoorSeating) "Outdoor seating" else "Indoor seating",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (outdoorSeating) forecastColors.body else forecastColors.muted
+                    color = forecastColors.body
                 )
             }
 
@@ -139,13 +142,18 @@ fun PlaceCard(
                 onClick = onViewPlaceClick,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height(48.dp)
                     .padding(top = 2.dp),
+                shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = forecastColors.primary,
-                    contentColor = MaterialTheme.colorScheme.background
+                    contentColor = Color.White
                 )
             ) {
-                Text(text = "View Place")
+                Text(
+                    text = "View Place",
+                    style = MaterialTheme.typography.titleMedium
+                )
             }
         }
     }

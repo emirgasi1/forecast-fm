@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,14 +30,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.emirgasic.forecastfm.R
+import com.emirgasic.forecastfm.core.theme.AppTheme
+import com.emirgasic.forecastfm.core.theme.ThemeManager
 import com.emirgasic.forecastfm.core.ui.components.route.ModeChip
 import com.emirgasic.forecastfm.core.ui.components.route.RouteMap
 import com.emirgasic.forecastfm.core.utils.PolylineDecoder
@@ -44,6 +46,9 @@ import com.emirgasic.forecastfm.core.utils.RouteFormatter
 import com.emirgasic.forecastfm.feature.map.LocationManager
 import com.emirgasic.forecastfm.network.route.RouteApi
 import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
+
+private const val DEFAULT_SARAJEVO_LAT = 43.8563
+private const val DEFAULT_SARAJEVO_LNG = 18.4131
 
 @Composable
 fun RouteScreen(
@@ -67,26 +72,59 @@ fun RouteScreen(
     val state by viewModel.state.collectAsState()
     val mode by viewModel.mode.collectAsState()
     val actualOrigin by viewModel.actualOrigin.collectAsState()
+    val selectedTheme by ThemeManager.selectedTheme.collectAsState()
 
-    val styleJson = remember {
-        context.resources.openRawResource(R.raw.map_style_morning)
+    val locationManager = remember(context) { LocationManager(context) }
+
+    val styleJson = remember(selectedTheme) {
+        val resolved = if (selectedTheme == AppTheme.AUTO) {
+            ThemeManager.resolveTheme()
+        } else {
+            selectedTheme
+        }
+        val resId = when (resolved) {
+            AppTheme.MORNING -> R.raw.map_style_morning
+            AppTheme.AFTERNOON -> R.raw.map_style_afternoon
+            AppTheme.NIGHT -> R.raw.map_style_night
+            AppTheme.AUTO -> R.raw.map_style_morning
+        }
+        context.resources.openRawResource(resId)
             .bufferedReader()
             .use { it.readText() }
     }
 
-    LaunchedEffect(destinationLat, destinationLng) {
-        if (originLat != 0.0 && originLng != 0.0) {
-            viewModel.setOrigin(originLat, originLng)
+    val fallbackOrigin: Pair<Double, Double> = remember(actualOrigin, originLat, originLng) {
+        actualOrigin
+            ?: if (originLat != 0.0 && originLng != 0.0) {
+                originLat to originLng
+            } else {
+                DEFAULT_SARAJEVO_LAT to DEFAULT_SARAJEVO_LNG
+            }
+    }
+
+    val resolveOrigin: suspend () -> Pair<Double, Double>? = remember(
+        locationManager,
+        fallbackOrigin
+    ) {
+        {
+            locationManager.getCurrentLocation()?.let { it.latitude to it.longitude }
+                ?: fallbackOrigin
         }
+    }
+
+    val triggerRouteFetch: () -> Unit = {
         viewModel.fetchRoute(
-            resolveLocation = {
-                LocationManager(context).getCurrentLocation()?.let {
-                    it.latitude to it.longitude
-                }
-            },
+            resolveLocation = resolveOrigin,
             destLat = destinationLat,
             destLng = destinationLng
         )
+    }
+
+    LaunchedEffect(destinationLat, destinationLng, originLat, originLng) {
+        if (originLat != 0.0 && originLng != 0.0) {
+            viewModel.setOrigin(originLat, originLng)
+        }
+        triggerRouteFetch()
     }
 
     val routePoints = remember(state) {
@@ -95,21 +133,19 @@ fun RouteScreen(
             ?: emptyList()
     }
 
-    val routeColor = forecastColors.primary
-
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(forecastColors.background)
     ) {
         RouteMap(
             routePoints = routePoints,
-            originLat = actualOrigin?.first ?: originLat,
-            originLng = actualOrigin?.second ?: originLng,
+            originLat = actualOrigin?.first ?: fallbackOrigin.first,
+            originLng = actualOrigin?.second ?: fallbackOrigin.second,
             destinationLat = destinationLat,
             destinationLng = destinationLng,
             styleJson = styleJson,
-            routeColor = routeColor
+            routeColor = forecastColors.primary
         )
 
         Text(
@@ -135,12 +171,7 @@ fun RouteScreen(
                 .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                 .background(forecastColors.surface)
                 .navigationBarsPadding()
-                .padding(
-                    start = 20.dp,
-                    end = 20.dp,
-                    top = 20.dp,
-                    bottom = 20.dp
-                )
+                .padding(20.dp)
         ) {
             when (val s = state) {
                 RouteState.Idle, RouteState.Loading -> {
@@ -150,13 +181,19 @@ fun RouteScreen(
                         style = MaterialTheme.typography.bodyLarge
                     )
                 }
+
                 is RouteState.Error -> {
                     Text(
                         text = s.message,
                         color = forecastColors.error,
                         style = MaterialTheme.typography.bodyLarge
                     )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = triggerRouteFetch) {
+                        Text("Retry", color = forecastColors.title)
+                    }
                 }
+
                 is RouteState.Success -> {
                     Text(
                         text = RouteFormatter.formatDistance(s.route.distanceMeters),
@@ -181,11 +218,7 @@ fun RouteScreen(
                     onClick = {
                         viewModel.setMode(
                             newMode = TravelMode.WALKING,
-                            resolveLocation = {
-                                LocationManager(context).getCurrentLocation()?.let {
-                                    it.latitude to it.longitude
-                                }
-                            }
+                            resolveLocation = resolveOrigin
                         )
                     }
                 )
@@ -195,11 +228,7 @@ fun RouteScreen(
                     onClick = {
                         viewModel.setMode(
                             newMode = TravelMode.DRIVING,
-                            resolveLocation = {
-                                LocationManager(context).getCurrentLocation()?.let {
-                                    it.latitude to it.longitude
-                                }
-                            }
+                            resolveLocation = resolveOrigin
                         )
                     }
                 )
@@ -213,12 +242,13 @@ fun RouteScreen(
                     val gmmIntentUri = Uri.parse(
                         "google.navigation:q=$destinationLat,$destinationLng&mode=$navMode"
                     )
-                    val mapIntent = Intent(Intent.ACTION_VIEW, gmmIntentUri)
-                    mapIntent.setPackage("com.google.android.apps.maps")
+                    val mapIntent = Intent(Intent.ACTION_VIEW, gmmIntentUri).apply {
+                        setPackage("com.google.android.apps.maps")
+                    }
 
                     try {
                         context.startActivity(mapIntent)
-                    } catch (e: ActivityNotFoundException) {
+                    } catch (_: ActivityNotFoundException) {
                         val fallback = Uri.parse(
                             "geo:$destinationLat,$destinationLng?q=$destinationLat,$destinationLng"
                         )
@@ -231,10 +261,13 @@ fun RouteScreen(
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = forecastColors.primary,
-                    contentColor = MaterialTheme.colorScheme.background
+                    contentColor = Color.White
                 )
             ) {
-                Text("Navigate")
+                Text(
+                    text = "Navigate",
+                    style = MaterialTheme.typography.titleMedium
+                )
             }
         }
     }

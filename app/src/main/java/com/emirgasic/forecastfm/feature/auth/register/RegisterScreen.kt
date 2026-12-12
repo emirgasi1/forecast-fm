@@ -12,11 +12,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -30,7 +31,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -52,6 +57,7 @@ fun RegisterScreen(
     modifier: Modifier = Modifier
 ) {
     val forecastColors = LocalForecastColors.current
+    val useWhiteLogo = forecastColors.background.luminance() < 0.25f
 
     val registerViewModel: RegisterViewModel = viewModel(
         factory = object : ViewModelProvider.Factory {
@@ -83,7 +89,9 @@ fun RegisterScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(forecastColors.background)
+            .statusBarsPadding()
+            .navigationBarsPadding()
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -91,108 +99,132 @@ fun RegisterScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(scrollState)
-                .navigationBarsPadding()
+                .padding(vertical = 24.dp)
         ) {
             Image(
                 painter = painterResource(R.drawable.logo),
                 contentDescription = "Logo",
-                modifier = Modifier.size(250.dp)
-            )
-            Text(
-                text = "Create Account",
-                color = forecastColors.title,
-                style = MaterialTheme.typography.headlineLarge,
-                modifier = Modifier.offset(y = (-30).dp)
-            )
-            Text(
-                text = "Join the Bascarsija vibe today",
-                color = forecastColors.body,
-                style = MaterialTheme.typography.titleLarge,
-                modifier = modifier.width(320.dp)
+                colorFilter = if (useWhiteLogo) ColorFilter.tint(Color.White) else null,
+                modifier = Modifier.size(210.dp)
             )
 
-            Spacer(modifier = modifier.height(14.dp))
+            Column(
+                horizontalAlignment = Alignment.Start,
+                modifier = Modifier.width(320.dp)
+            ) {
+                Text(
+                    text = "Create Account",
+                    color = forecastColors.title,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.headlineLarge
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Join the Bascarsija vibe today",
+                    color = forecastColors.body,
+                    style = MaterialTheme.typography.titleMedium
+                )
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-                modifier = modifier.width(320.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.width(320.dp)
             ) {
                 if (errorMessage != null) {
                     Text(
-                        text = errorMessage ?: "",
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(bottom = 8.dp)
+                        text = errorMessage.orEmpty(),
+                        color = forecastColors.error,
+                        style = MaterialTheme.typography.bodyMedium
                     )
                 }
 
-                Text(
-                    text = "Username",
-                    color = forecastColors.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = modifier.align(Alignment.Start)
-                )
-                OutlinedTextField(
-                    value = username,
-                    onValueChange = { registerViewModel.updateUsername(it) },
-                    label = { Text("User78") },
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    enabled = !isLoading,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                        cursorColor = MaterialTheme.colorScheme.primary,
-                        focusedLabelColor = MaterialTheme.colorScheme.primary,
-                        unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "Username",
+                        color = forecastColors.title,
+                        style = MaterialTheme.typography.titleMedium
                     )
-                )
-                Spacer(modifier = modifier.height(14.dp))
+                    OutlinedTextField(
+                        value = username,
+                        onValueChange = { registerViewModel.updateUsername(it) },
+                        placeholder = {
+                            Text(
+                                text = "User78",
+                                color = forecastColors.muted
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        enabled = !isLoading,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = forecastColors.card,
+                            unfocusedContainerColor = forecastColors.card,
+                            focusedBorderColor = forecastColors.primary,
+                            unfocusedBorderColor = forecastColors.border,
+                            focusedTextColor = forecastColors.title,
+                            unfocusedTextColor = forecastColors.title,
+                            cursorColor = forecastColors.primary
+                        )
+                    )
+                }
 
-                Text(
-                    text = "Email",
-                    color = forecastColors.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.align(Alignment.Start)
-                )
-                EmailField(
-                    email = email,
-                    onEmailChange = { registerViewModel.updateEmail(it) },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier = modifier.height(14.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "Email",
+                        color = forecastColors.title,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    EmailField(
+                        email = email,
+                        onEmailChange = { registerViewModel.updateEmail(it) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
 
-                Text(
-                    text = "Password",
-                    color = forecastColors.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.align(Alignment.Start)
-                )
-                PasswordField(
-                    password = password,
-                    onPasswordChange = { registerViewModel.updatePassword(it) },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier = modifier.height(14.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "Password",
+                        color = forecastColors.title,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    PasswordField(
+                        password = password,
+                        onPasswordChange = { registerViewModel.updatePassword(it) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
 
-                Text(
-                    text = "Confirm Password",
-                    color = forecastColors.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.align(Alignment.Start)
-                )
-                PasswordField(
-                    password = confirmPassword,
-                    onPasswordChange = { registerViewModel.updateConfirmPassword(it) },
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "Confirm Password",
+                        color = forecastColors.title,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    PasswordField(
+                        password = confirmPassword,
+                        onPasswordChange = { registerViewModel.updateConfirmPassword(it) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
 
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .align(Alignment.Start),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Checkbox(
@@ -200,28 +232,27 @@ fun RegisterScreen(
                         onCheckedChange = { registerViewModel.updateCheckMark(it) },
                         enabled = !isLoading,
                         colors = CheckboxDefaults.colors(
-                            checkedColor = MaterialTheme.colorScheme.primary,
+                            checkedColor = forecastColors.primary,
                             uncheckedColor = forecastColors.muted,
-                            checkmarkColor = MaterialTheme.colorScheme.background
+                            checkmarkColor = Color.White
                         )
                     )
                     Text(
                         text = "I Agree to the Terms & Privacy",
-                        modifier = Modifier.padding(start = 8.dp),
+                        modifier = Modifier.padding(start = 6.dp),
                         color = forecastColors.body,
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.bodyMedium
                     )
                 }
-                Spacer(modifier = modifier.height(20.dp))
 
                 AuthButton(
                     text = if (isLoading) "Creating Account..." else "Create Account",
-                    onClick = { registerViewModel.register() },
+                    onClick = {
+                        if (!isLoading) registerViewModel.register()
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !isLoading
                 )
-
-                Spacer(modifier.height(32.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -232,29 +263,32 @@ fun RegisterScreen(
                         color = forecastColors.border
                     )
                     Text(
-                        text = " OR ",
+                        text = "OR",
                         modifier = Modifier.padding(horizontal = 12.dp),
-                        color = forecastColors.muted
+                        color = forecastColors.muted,
+                        style = MaterialTheme.typography.bodySmall
                     )
                     HorizontalDivider(
                         modifier = Modifier.weight(1f),
                         color = forecastColors.border
                     )
                 }
-                Spacer(modifier.height(20.dp))
+
                 Text(
                     text = "Continue with Google",
                     color = forecastColors.body,
                     style = MaterialTheme.typography.titleMedium
                 )
-                Spacer(modifier.height(12.dp))
+
                 Text(
                     text = "Log In",
-                    color = MaterialTheme.colorScheme.primary,
+                    color = forecastColors.primary,
+                    fontWeight = FontWeight.SemiBold,
                     style = MaterialTheme.typography.titleMedium,
-                    modifier = modifier.clickable { navController.navigate(Routes.Login) }
+                    modifier = Modifier.clickable {
+                        navController.navigate(Routes.Login)
+                    }
                 )
-                Spacer(modifier.height(32.dp))
             }
         }
     }

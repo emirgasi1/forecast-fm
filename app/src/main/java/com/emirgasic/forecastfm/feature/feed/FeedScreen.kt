@@ -1,5 +1,6 @@
 package com.emirgasic.forecastfm.feature.feed
 
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,8 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -27,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -197,6 +199,9 @@ fun FeedScreen(
                                 onLikeClick = {
                                     viewModel.toggleLike(post.id)
                                 },
+                                onCommentClick = {
+                                    rootNavController.navigate("comments/${Uri.encode(post.id)}")
+                                },
                                 onSaveClick = {
                                     selectedPostId = post.id
                                     showSaveSheet = true
@@ -239,7 +244,13 @@ fun FeedScreen(
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(text = state.message, color = forecastColors.muted)
                             Spacer(modifier = Modifier.height(16.dp))
-                            Button(onClick = { viewModel.loadFeed() }) {
+                            Button(
+                                onClick = { viewModel.loadFeed() },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = forecastColors.primary,
+                                    contentColor = Color.White
+                                )
+                            ) {
                                 Text("Retry")
                             }
                         }

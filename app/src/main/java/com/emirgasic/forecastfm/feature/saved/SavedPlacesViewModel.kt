@@ -13,16 +13,15 @@ class SavedPlacesViewModel(
     placeRepository: PlaceRepository
 ) : ViewModel() {
 
-    // Combines the saved IDs from Room with the actual place details
     val savedPlaces: StateFlow<List<Place>> = combine(
         placeRepository.getSavedPlaces(),
         placeRepository.getLocalPlaces()
     ) { savedIds, allPlaces ->
-        allPlaces.filter { place -> savedIds.contains(place.id) }
+        val savedIdSet = savedIds.toSet()
+        allPlaces.filter { place -> place.id in savedIdSet }
     }.stateIn(
-        viewModelScope,
-        SharingStarted.WhileSubscribed(5000),
-        emptyList()
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyList()
     )
-
 }

@@ -6,20 +6,26 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.emirgasic.forecastfm.R
 import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
@@ -36,23 +42,24 @@ fun PlaceDiscoveryCard(
     onChooseClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-
     val forecastColors = LocalForecastColors.current
 
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         border = BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outline
+            width = 1.dp,
+            color = forecastColors.border
+        ),
+        colors = CardDefaults.cardColors(
+            containerColor = forecastColors.card
         )
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceVariant)
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
                 text = location,
@@ -61,39 +68,51 @@ fun PlaceDiscoveryCard(
             )
 
             Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(forecastColors.surface)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Icon(
-                    painter = weatherIcon,
-                    contentDescription = "Weather",
-                    modifier = Modifier.size(24.dp),
-                    tint = Color.Unspecified
-                )
-                Text(
-                    text = weather,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = forecastColors.body
-                )
-                Text(
-                    text = temperature,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = forecastColors.body
-                )
-            }
-
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        painter = weatherIcon,
+                        contentDescription = weather,
+                        modifier = Modifier.size(24.dp),
+                        tint = Color.Unspecified
+                    )
+                    Text(
+                        text = weather,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = forecastColors.body
+                    )
+                }
+
+                Text(
+                    text = temperature,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = forecastColors.primary
+                )
+            }
+
+            HorizontalDivider(color = forecastColors.border)
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_nav_music_solid),
                         contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                        tint = forecastColors.body
+                        modifier = Modifier.size(20.dp),
+                        tint = forecastColors.secondary
                     )
                     Text(
                         text = playlist,
@@ -101,15 +120,16 @@ fun PlaceDiscoveryCard(
                         color = forecastColors.body
                     )
                 }
+
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_nav_style_solid),
                         contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                        tint = forecastColors.body
+                        modifier = Modifier.size(20.dp),
+                        tint = forecastColors.accent
                     )
                     Text(
                         text = outfit,
@@ -117,15 +137,16 @@ fun PlaceDiscoveryCard(
                         color = forecastColors.body
                     )
                 }
+
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_nav_map_solid),
                         contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                        tint = forecastColors.body
+                        modifier = Modifier.size(20.dp),
+                        tint = forecastColors.primary
                     )
                     Text(
                         text = "$placesCount places nearby",
@@ -136,14 +157,20 @@ fun PlaceDiscoveryCard(
             }
 
             Button(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp),
+                shape = RoundedCornerShape(12.dp),
                 onClick = onChooseClick,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.background
+                    containerColor = forecastColors.primary,
+                    contentColor = Color.White
                 )
             ) {
-                Text("Choose on your own")
+                Text(
+                    text = "Choose on your own",
+                    style = MaterialTheme.typography.titleMedium
+                )
             }
         }
     }

@@ -6,9 +6,12 @@ import androidx.lifecycle.viewModelScope
 import com.emirgasic.forecastfm.core.datastore.TokenManager
 import com.emirgasic.forecastfm.data.repository.AuthRepository
 import com.emirgasic.forecastfm.data.repository.LoginResult
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class LoginViewModel(
@@ -29,37 +32,47 @@ class LoginViewModel(
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
+    private var loginJob: Job? = null
+
     fun updateEmail(value: String) {
-        _email.value = value
-        _errorMessage.value = null
+        _email.update { value }
+        _errorMessage.update { null }
     }
 
     fun updatePassword(value: String) {
-        _password.value = value
-        _errorMessage.value = null
+        _password.update { value }
+        _errorMessage.update { null }
     }
 
     fun login() {
-        if (email.value.isBlank() || password.value.isBlank()) {
-            _errorMessage.value = "Email and password are required"
+        if (_isLoading.value) return
+
+        val trimmedEmail = _email.value.trim()
+        val currentPassword = _password.value
+
+        if (trimmedEmail.isBlank() || currentPassword.isBlank()) {
+            _errorMessage.update { "Email and password are required" }
             return
         }
 
-        viewModelScope.launch {
+        loginJob?.cancel()
+        loginJob = viewModelScope.launch {
             _isLoading.value = true
-            _errorMessage.value = null
+            _errorMessage.update { null }
 
             try {
-                when (val result = authRepository.login(email.value, password.value)) {
+                when (val result = authRepository.login(trimmedEmail, currentPassword)) {
                     is LoginResult.Success -> {
                         Log.d("Login", "Login successful for user: ${result.response.user.email}")
 
-                        tokenManager.saveTokens(
-                            token = result.response.token,
-                            refreshToken = result.response.refreshToken,
-                            userId = result.response.user.id,
-                            email = result.response.user.email
-                        )
+                        runCatching {
+                            tokenManager.saveTokens(
+                                token = result.response.token,
+                                refreshToken = result.response.refreshToken,
+                                userId = result.response.user.id,
+                                email = result.response.user.email
+                            )
+                        }
 
                         _isLoading.value = false
                         onLoginSuccess()
@@ -68,15 +81,19 @@ class LoginViewModel(
                     is LoginResult.Error -> {
                         Log.e("Login", "Login failed: ${result.message}")
                         _isLoading.value = false
-                        _errorMessage.value = result.message
+                        _errorMessage.update { result.message }
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _isLoading.value = false
-                _errorMessage.value = when {
-                    e.message?.contains("connect") == true ->
-                        "Cannot connect to server. Please check your connection."
-                    else -> "Login failed: ${e.message}"
+                _errorMessage.update {
+                    when {
+                        e.message?.contains("connect", ignoreCase = true) == true ->
+                            "Cannot connect to server. Please check your connection."
+                        else -> e.message?.let { "Login failed: $it" } ?: "Login failed"
+                    }
                 }
                 Log.e("Login", "Error: ${e.message}", e)
             }

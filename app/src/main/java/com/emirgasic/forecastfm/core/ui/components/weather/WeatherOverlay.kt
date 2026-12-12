@@ -61,7 +61,7 @@ private fun SunnyLayer() {
     Canvas(modifier = Modifier.fillMaxSize()) {
         val gradient = Brush.verticalGradient(
             colors = listOf(
-                Color(0xFFFFC107).copy(alpha = alpha * 1.2f),   // warmer amber
+                Color(0xFFFFC107).copy(alpha = alpha * 1.2f),
                 Color(0xFFFFA500).copy(alpha = alpha * 0.7f),
                 Color(0xFFFFE082).copy(alpha = alpha * 0.2f),
                 Color.Transparent
@@ -71,11 +71,9 @@ private fun SunnyLayer() {
     }
 }
 
-// ☁️ CLOUDY / FOGGY — greyer cloud, whiter fog
 @Composable
 private fun CloudyLayer(isFoggy: Boolean) {
     val baseAlpha = if (isFoggy) 0.55f else 0.22f
-    // Fog is a milky, whitish-grey. Cloudy is a cooler grey-blue.
     val color = if (isFoggy) Color(0xFFF5F5F5) else Color(0xFF8A9AA8)
 
     Canvas(modifier = Modifier.fillMaxSize()) {
@@ -83,7 +81,6 @@ private fun CloudyLayer(isFoggy: Boolean) {
     }
 }
 
-// 🌧️ RAIN
 private class Raindrop {
     var x: Float = Random.nextFloat()
     var fallProgress: Float = 0f
@@ -145,7 +142,6 @@ private fun RainRipples(dropCount: Int, speedMultiplier: Float) {
     }
 
     Canvas(modifier = Modifier.fillMaxSize()) {
-        // Bright white rain streaks and ripples so they're actually visible
         val rainColor = Color.White.copy(alpha = 0.85f)
 
         drops.forEach { drop ->
@@ -192,18 +188,16 @@ private fun LightningFlash() {
     }
 }
 
-// ❄️ SNOW — bigger, whiter, brighter flakes
 private class Snowflake {
     var x: Float = Random.nextFloat()
     var yProgress: Float = Random.nextFloat()
     var speed: Float = 0.002f + Random.nextFloat() * 0.004f
-    var size: Float = 4f + Random.nextFloat() * 5f   // bigger flakes
+    var size: Float = 4f + Random.nextFloat() * 5f
     var drift: Float = -0.3f + Random.nextFloat() * 0.6f
 }
 
 @Composable
 private fun SnowLayer() {
-    // Slightly brighter atmospheric tint for snow
     Canvas(modifier = Modifier.fillMaxSize()) {
         drawRect(color = Color(0xFFE8F4FF).copy(alpha = 0.18f))
     }
@@ -235,7 +229,6 @@ private fun SnowLayer() {
             val yPos = flake.yProgress * size.height
             val driftX = kotlin.math.sin((timeElapsed + flake.x * 10f) * 0.5f) * flake.drift * 30f
 
-            // Pure white with high alpha, plus a soft glow halo for visibility
             drawCircle(
                 color = Color.White.copy(alpha = 0.25f),
                 radius = flake.size * 2f,

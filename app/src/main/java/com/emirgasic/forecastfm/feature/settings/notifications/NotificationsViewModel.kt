@@ -3,9 +3,11 @@ package com.emirgasic.forecastfm.feature.settings.notifications
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.emirgasic.forecastfm.core.notifications.NotificationPreferences
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class NotificationsViewModel(
@@ -26,32 +28,84 @@ class NotificationsViewModel(
 
     init {
         viewModelScope.launch {
-            prefs.weatherEnabled.collect { _weather.value = it }
+            try {
+                prefs.weatherEnabled.collect { enabled -> _weather.update { enabled } }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
         }
         viewModelScope.launch {
-            prefs.playlistEnabled.collect { _playlist.value = it }
+            try {
+                prefs.playlistEnabled.collect { enabled -> _playlist.update { enabled } }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
         }
         viewModelScope.launch {
-            prefs.outfitEnabled.collect { _outfit.value = it }
+            try {
+                prefs.outfitEnabled.collect { enabled -> _outfit.update { enabled } }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
         }
         viewModelScope.launch {
-            prefs.friendEnabled.collect { _friend.value = it }
+            try {
+                prefs.friendEnabled.collect { enabled -> _friend.update { enabled } }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
         }
     }
 
     fun setWeather(value: Boolean) {
-        viewModelScope.launch { prefs.setWeather(value) }
+        _weather.update { value }
+        viewModelScope.launch {
+            try {
+                prefs.setWeather(value)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+        }
     }
 
     fun setPlaylist(value: Boolean) {
-        viewModelScope.launch { prefs.setPlaylist(value) }
+        _playlist.update { value }
+        viewModelScope.launch {
+            try {
+                prefs.setPlaylist(value)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+        }
     }
 
     fun setOutfit(value: Boolean) {
-        viewModelScope.launch { prefs.setOutfit(value) }
+        _outfit.update { value }
+        viewModelScope.launch {
+            try {
+                prefs.setOutfit(value)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+        }
     }
 
     fun setFriend(value: Boolean) {
-        viewModelScope.launch { prefs.setFriend(value) }
+        _friend.update { value }
+        viewModelScope.launch {
+            try {
+                prefs.setFriend(value)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+        }
     }
 }

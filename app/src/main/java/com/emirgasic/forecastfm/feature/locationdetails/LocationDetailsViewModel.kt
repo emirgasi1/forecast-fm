@@ -9,6 +9,8 @@ import com.emirgasic.forecastfm.data.repository.OutfitRepository
 import com.emirgasic.forecastfm.data.repository.PlaceRepository
 import com.emirgasic.forecastfm.data.repository.PlaylistRepository
 import com.emirgasic.forecastfm.data.repository.WeatherRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,22 +34,39 @@ class LocationDetailsViewModel(
     private val _placesCount = MutableStateFlow(0)
     val placesCount: StateFlow<Int> = _placesCount.asStateFlow()
 
+    private val _isLoading = MutableStateFlow(false)
+    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    private var loadJob: Job? = null
+
     fun loadLocation(locationId: String) {
-        viewModelScope.launch {
+        if (locationId.isBlank()) {
+            _errorMessage.value = "Invalid location"
+            return
+        }
+
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            _isLoading.value = true
+            _errorMessage.value = null
+
             try {
-                // 1. Read location from Room
                 val locations = locationRepository.getLocalLocations().first()
                 val location = locations.firstOrNull { it.id == locationId }
-                    ?: return@launch
+                if (location == null) {
+                    _errorMessage.value = "Location not found"
+                    return@launch
+                }
 
-                // 2. Fetch Weather (DataStore cache)
                 val weatherData = weatherRepository.getWeather(
                     location = location.name,
                     latitude = location.latitude,
                     longitude = location.longitude
                 )
 
-                // 3. Fetch Playlist from Room
                 val allPlaylists = playlistRepository.getLocalPlaylists().first()
                 val playlist = allPlaylists.firstOrNull {
                     it.location.equals(location.name, ignoreCase = true) &&
@@ -56,26 +75,28 @@ class LocationDetailsViewModel(
                     it.location.equals(location.name, ignoreCase = true)
                 }
 
-                // 4. Fetch Outfits (Safely handle offline)
-                try {
-                    _outfits.value = outfitRepository.getOutfitsByWeather(weatherData.weather.condition)
+                _outfits.value = try {
+                    outfitRepository.getOutfitsByWeather(weatherData.weather.condition)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (_: Exception) {
-                    _outfits.value = emptyList() // Keep empty if offline
+                    emptyList()
                 }
 
-                // 5. Fetch Places count from Room!
                 val localPlaces = placeRepository.getLocalPlaces().first()
                 _placesCount.value = localPlaces.count { it.venueId == location.id }
 
-                // 6. Update UI State
                 _locationDetails.value = LocationDetailsUi(
                     location = location,
                     weather = weatherData.weather,
                     playlist = playlist
                 )
-
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                // If weather or location fails, it will fall back to the catch
+                _errorMessage.value = e.message ?: "Failed to load location details"
+            } finally {
+                _isLoading.value = false
             }
         }
     }

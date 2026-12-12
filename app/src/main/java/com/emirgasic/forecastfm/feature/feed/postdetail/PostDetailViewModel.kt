@@ -9,12 +9,15 @@ import com.emirgasic.forecastfm.data.repository.SavedPostRepository
 import com.emirgasic.forecastfm.network.ApiClient
 import com.emirgasic.forecastfm.network.post.PostApi
 import com.emirgasic.forecastfm.network.post.PostResponse
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
@@ -43,14 +46,25 @@ class PostDetailViewModel(
 
     private val json = Json { ignoreUnknownKeys = true }
 
+    private var loadJob: Job? = null
+    private var observeSavedJob: Job? = null
+
     fun observeSavedState(postId: String) {
-        savedPostRepository?.isPostSavedLocally(postId)
-            ?.onEach { _isSaved.value = it }
+        if (postId.isBlank()) return
+        observeSavedJob?.cancel()
+        observeSavedJob = savedPostRepository?.isPostSavedLocally(postId)
+            ?.onEach { isSavedLocally -> _isSaved.value = isSavedLocally }
             ?.launchIn(viewModelScope)
     }
 
     fun loadPost(postId: String) {
-        viewModelScope.launch {
+        if (postId.isBlank()) {
+            _uiState.value = PostDetailUiState.Error("Invalid post")
+            return
+        }
+
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _uiState.value = PostDetailUiState.Loading
 
             val cachedPost = loadCachedPost(postId)
@@ -67,9 +81,13 @@ class PostDetailViewModel(
                     if (userId != null && likeRepository != null) {
                         _isLiked.value = likeRepository.isPostLiked(post.id, userId)
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (_: Exception) {
                     _isLiked.value = false
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 if (cachedPost == null) {
                     _uiState.value = PostDetailUiState.Error(
@@ -83,28 +101,36 @@ class PostDetailViewModel(
     private suspend fun loadCachedPost(postId: String): PostResponse? {
         val dao = feedDao ?: return null
         return try {
-            // Use getCachedPosts() from FeedDao and PostEntity.jsonData
             val cachedEntities = dao.getCachedPosts().first()
             val match = cachedEntities.firstOrNull { entity -> entity.id == postId } ?: return null
             json.decodeFromString<PostResponse>(match.jsonData)
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             null
         }
     }
 
     fun toggleLike(postId: String) {
+        if (postId.isBlank()) return
+
         viewModelScope.launch {
             val currentState = _uiState.value as? PostDetailUiState.Success ?: return@launch
             val userId = tokenManager?.getUserId()?.first() ?: return@launch
+            val originalPost = currentState.post
             val wasLiked = _isLiked.value
-            val currentLikes = currentState.post.likes ?: 0
+            val currentLikes = originalPost.likes ?: 0
             val delta = if (wasLiked) -1 else 1
+            val updatedLikes = (currentLikes + delta).coerceAtLeast(0)
 
             _isLiked.value = !wasLiked
-            // Use PostResponse.likes instead of likesCount
-            _uiState.value = PostDetailUiState.Success(
-                currentState.post.copy(likes = (currentLikes + delta).coerceAtLeast(0))
-            )
+            _uiState.update { current ->
+                if (current is PostDetailUiState.Success && current.post.id == originalPost.id) {
+                    PostDetailUiState.Success(current.post.copy(likes = updatedLikes))
+                } else {
+                    current
+                }
+            }
 
             try {
                 if (wasLiked) {
@@ -112,26 +138,44 @@ class PostDetailViewModel(
                 } else {
                     likeRepository?.likePost(postId, userId)
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
                 _isLiked.value = wasLiked
-                _uiState.value = PostDetailUiState.Success(currentState.post)
+                _uiState.update { current ->
+                    if (current is PostDetailUiState.Success && current.post.id == originalPost.id) {
+                        PostDetailUiState.Success(originalPost)
+                    } else {
+                        current
+                    }
+                }
             }
         }
     }
 
     fun toggleSave(postId: String) {
+        if (postId.isBlank()) return
+
         viewModelScope.launch {
-            val userId = tokenManager?.getUserId()?.first() ?: return@launch
-            savedPostRepository?.toggleSavePost(postId, userId, _isSaved.value)
+            try {
+                val userId = tokenManager?.getUserId()?.first() ?: return@launch
+                savedPostRepository?.toggleSavePost(postId, userId, _isSaved.value)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
         }
     }
 
     fun resolveImageUrl(url: String?): String? {
-        if (url.isNullOrBlank()) return null
-        return if (url.startsWith("http://") || url.startsWith("https://")) {
-            url
+        val trimmed = url?.trim()
+        if (trimmed.isNullOrBlank()) return null
+        return if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+            trimmed
         } else {
-            "${ApiClient.baseUrl()}$url"
+            val base = ApiClient.baseUrl().trimEnd('/')
+            val path = trimmed.trimStart('/')
+            "$base/$path"
         }
     }
 }

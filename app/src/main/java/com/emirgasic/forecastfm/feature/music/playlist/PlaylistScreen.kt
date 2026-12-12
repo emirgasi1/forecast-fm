@@ -3,17 +3,16 @@ package com.emirgasic.forecastfm.feature.music.playlist
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -43,17 +42,15 @@ import com.emirgasic.forecastfm.core.ui.components.music.playlist.MusicRow
 import com.emirgasic.forecastfm.core.ui.components.music.playlist.PlaylistHeaderCard
 import com.emirgasic.forecastfm.core.ui.components.music.playlist.PlaylistTagCard
 import com.emirgasic.forecastfm.core.ui.components.music.playlist.SimilarPlaylistCard
-import com.emirgasic.forecastfm.data.repository.LocationRepository
-import com.emirgasic.forecastfm.data.repository.PlaylistRepository
-import com.emirgasic.forecastfm.data.repository.WeatherRepository
 import com.emirgasic.forecastfm.di.ServiceLocator
 import com.emirgasic.forecastfm.feature.weather.WeatherViewModel
 import com.emirgasic.forecastfm.network.playlist.PlaylistApi
-import com.emirgasic.forecastfm.network.weather.WeatherApi
 import com.emirgasic.forecastfm.network.youtube.YouTubeApi
 import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
 import com.emirgasic.forecastfm.utils.TagIconMapper
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+
 @Composable
 fun PlaylistScreen(
     navController: NavController,
@@ -68,10 +65,9 @@ fun PlaylistScreen(
         factory = object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 @Suppress("UNCHECKED_CAST")
-                val playlistApi = PlaylistApi()
                 return PlaylistViewModel(
                     tokenManager = tokenManager,
-                    playlistRepository = com.emirgasic.forecastfm.di.ServiceLocator.providePlaylistRepository(),
+                    playlistRepository = ServiceLocator.providePlaylistRepository(),
                     youTubeApi = YouTubeApi()
                 ) as T
             }
@@ -96,20 +92,54 @@ fun PlaylistScreen(
     val weather by weatherViewModel.weather.collectAsState()
 
     val locationRepository = remember { ServiceLocator.provideLocationRepository() }
+    val loadedPlaylistLocation = (uiState as? PlaylistUiState.Success)?.playlist?.location
+
+    fun openExternalUrl(url: String?) {
+        if (url.isNullOrBlank()) return
+        runCatching {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+            context.startActivity(intent)
+        }
+    }
+
     LaunchedEffect(playlistId) {
         playlistId?.let {
             viewModel.loadPlaylist(it)
         }
     }
 
+    LaunchedEffect(loadedPlaylistLocation) {
+        val targetLocationName = loadedPlaylistLocation ?: return@LaunchedEffect
+        try {
+            val locations = locationRepository.getLocalLocations().first()
+
+            val matchedLocation = locations.firstOrNull { it.name == targetLocationName }
+                ?: locations.firstOrNull { it.name.equals(targetLocationName, ignoreCase = true) }
+                ?: locations.firstOrNull {
+                    it.name.contains(targetLocationName, ignoreCase = true) ||
+                            targetLocationName.contains(it.name, ignoreCase = true)
+                }
+                ?: locations.firstOrNull()
+
+            matchedLocation?.let {
+                weatherViewModel.loadWeather(
+                    location = it.name,
+                    latitude = it.latitude,
+                    longitude = it.longitude
+                )
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
+    }
+
     when (val state = uiState) {
-
         PlaylistUiState.Loading -> {
-
             Box(
-                modifier = Modifier
+                modifier = modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background),
+                    .background(forecastColors.background),
                 contentAlignment = Alignment.Center
             ) {
                 LoadingScreen()
@@ -117,19 +147,17 @@ fun PlaylistScreen(
         }
 
         is PlaylistUiState.Error -> {
-
             Box(
-                modifier = Modifier
+                modifier = modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background),
+                    .background(forecastColors.background),
                 contentAlignment = Alignment.Center
             ) {
-
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(24.dp)
                 ) {
-
                     Text(
                         text = state.message,
                         color = forecastColors.body,
@@ -152,46 +180,12 @@ fun PlaylistScreen(
         is PlaylistUiState.Success -> {
             val playlist = state.playlist
 
-            LaunchedEffect(playlist.location) {
-                try {
-                    // 👈 FIXED: Read from Room
-                    val locations = locationRepository.getLocalLocations().first()
-
-                    var location = locations.firstOrNull { it.name == playlist.location }
-
-                    if (location == null) {
-                        location = locations.firstOrNull {
-                            it.name.equals(playlist.location, ignoreCase = true)
-                        }
-                    }
-
-                    if (location == null) {
-                        location = locations.firstOrNull {
-                            it.name.contains(playlist.location, ignoreCase = true) ||
-                                    playlist.location.contains(it.name, ignoreCase = true)
-                        }
-                    }
-
-                    if (location == null) {
-                        location = locations.firstOrNull()
-                    }
-
-                    location?.let {
-                        weatherViewModel.loadWeather(
-                            location = it.name,
-                            latitude = it.latitude,
-                            longitude = it.longitude
-                        )
-                    }
-                } catch (_: Exception) {
-                }
-            }
-
             Box(
-                modifier = Modifier
+                modifier = modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
-                    .padding(top = 60.dp, start = 10.dp, end = 10.dp)
+                    .background(forecastColors.background)
+                    .statusBarsPadding()
+                    .padding(top = 16.dp, start = 10.dp, end = 10.dp)
             ) {
                 LazyColumn(
                     modifier = Modifier
@@ -199,10 +193,9 @@ fun PlaylistScreen(
                         .navigationBarsPadding(),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    contentPadding = PaddingValues(bottom = 24.dp)
+                    contentPadding = PaddingValues(bottom = 84.dp)
                 ) {
-
-                    item {
+                    item(key = "playlist_header") {
                         PlaylistHeaderCard(
                             album = playlist.albumImageUrl,
                             title = playlist.title,
@@ -220,34 +213,38 @@ fun PlaylistScreen(
                         )
                     }
 
-                    item {
+                    item(key = "songs_title") {
                         SectionTitle(title = "Songs")
                     }
 
-                    items(playlist.songs.take(3)) { song ->
+                    items(
+                        items = playlist.songs.take(3),
+                        key = { song -> "song_${song.id}" }
+                    ) { song ->
                         MusicRow(
                             title = song.title,
                             artist = song.artist,
                             duration = song.duration,
                             image = song.albumImageUrl,
                             onClick = {
-                                val url = "https://www.youtube.com/watch?v=${song.id}"
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                                context.startActivity(intent)
+                                openExternalUrl("https://www.youtube.com/watch?v=${song.id}")
                             }
                         )
                     }
 
                     if (playlist.bestFor.isNotEmpty()) {
-                        item {
+                        item(key = "best_for_spacer") {
                             Spacer(modifier = Modifier.height(8.dp))
                         }
 
-                        item {
+                        item(key = "best_for_title") {
                             SectionTitle(title = "Best For")
                         }
 
-                        items(playlist.bestFor) { tag ->
+                        items(
+                            items = playlist.bestFor,
+                            key = { tag -> "tag_$tag" }
+                        ) { tag ->
                             PlaylistTagCard(
                                 icon = painterResource(TagIconMapper.getIconForTag(tag)),
                                 title = tag
@@ -255,37 +252,37 @@ fun PlaylistScreen(
                         }
                     }
 
-                    item {
+                    item(key = "would_you_rather_spacer") {
                         Spacer(modifier = Modifier.height(8.dp))
                     }
 
-                    item {
+                    item(key = "would_you_rather_title") {
                         SectionTitle(title = "Would You Rather")
                     }
 
-                    item {
+                    item(key = "external_youtube_link") {
                         ExternalMusicLinkCard(
                             icon = painterResource(R.drawable.play),
                             title = "Open in YouTube",
                             onClick = {
-                                playlist.youtubeUrl?.let { url ->
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                                    context.startActivity(intent)
-                                }
+                                openExternalUrl(playlist.youtubeUrl)
                             }
                         )
                     }
 
                     if (similarPlaylists.isNotEmpty()) {
-                        item {
+                        item(key = "similar_spacer") {
                             Spacer(modifier = Modifier.height(8.dp))
                         }
 
-                        item {
+                        item(key = "similar_title") {
                             SectionTitle(title = "Similar Playlists")
                         }
 
-                        items(similarPlaylists) { similarPlaylist ->
+                        items(
+                            items = similarPlaylists,
+                            key = { similar -> "similar_${similar.id}" }
+                        ) { similarPlaylist ->
                             SimilarPlaylistCard(
                                 albumUrl = similarPlaylist.albumImageUrl,
                                 title = similarPlaylist.title,

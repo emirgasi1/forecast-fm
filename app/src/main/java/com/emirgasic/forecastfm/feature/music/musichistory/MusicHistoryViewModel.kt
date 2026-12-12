@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.emirgasic.forecastfm.core.datastore.TokenManager
 import com.emirgasic.forecastfm.data.model.MusicHistory
 import com.emirgasic.forecastfm.data.repository.MusicHistoryRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -18,7 +20,6 @@ class MusicHistoryViewModel(
     private val musicHistoryRepository: MusicHistoryRepository
 ) : ViewModel() {
 
-    // 1. Observe Room directly
     val history: StateFlow<List<MusicHistory>> = musicHistoryRepository.getLocalHistory()
         .stateIn(
             scope = viewModelScope,
@@ -29,19 +30,23 @@ class MusicHistoryViewModel(
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    private var syncJob: Job? = null
+
     fun loadHistory() {
-        viewModelScope.launch {
+        syncJob?.cancel()
+        syncJob = viewModelScope.launch {
             _isLoading.value = true
             try {
                 val userId = tokenManager.getUserId().first()
                 if (userId != null) {
-                    // Sync to Room in the background
                     musicHistoryRepository.syncHistoryFromApi(userId)
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
-                // Silent failure
+            } finally {
+                _isLoading.value = false
             }
-            _isLoading.value = false
         }
     }
 
@@ -50,14 +55,15 @@ class MusicHistoryViewModel(
             try {
                 val userId = tokenManager.getUserId().first()
                 if (userId != null) {
-                    // Add history to backend, then sync it back to Room
                     musicHistoryRepository.addHistory(userId, playlistId)
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            } finally {
                 if (!url.isNullOrBlank()) {
                     onReadyToOpen(url)
                 }
-            } catch (_: Exception) {
-                // Silent failure
             }
         }
     }

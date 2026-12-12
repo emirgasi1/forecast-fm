@@ -5,10 +5,13 @@ import androidx.lifecycle.viewModelScope
 import com.emirgasic.forecastfm.core.datastore.TokenManager
 import com.emirgasic.forecastfm.data.model.Playlist
 import com.emirgasic.forecastfm.data.repository.PlaylistRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class SavedPlaylistsViewModel(
@@ -25,40 +28,42 @@ class SavedPlaylistsViewModel(
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    private var loadJob: Job? = null
+
     fun loadSavedPlaylists() {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _isLoading.value = true
             try {
-                val userId = tokenManager.getUserId().first()
-                if (userId != null) {
-                    val playlists = playlistRepository.getFavoritePlaylists(userId)
-                    _savedPlaylists.value = playlists
-                    _favoritePlaylistIds.value = playlists.map { it.id }.toSet()
-                }
+                val userId = tokenManager.getUserId().first() ?: return@launch
+                val playlists = playlistRepository.getFavoritePlaylists(userId)
+                _savedPlaylists.update { playlists }
+                _favoritePlaylistIds.update { playlists.map { item -> item.id }.toSet() }
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
-                // Silent failure — screen shows empty state
+            } finally {
+                _isLoading.value = false
             }
-            _isLoading.value = false
         }
     }
 
     fun unsavePlaylist(playlistId: String) {
+        if (playlistId.isBlank()) return
         viewModelScope.launch {
             try {
                 val userId = tokenManager.getUserId().first() ?: return@launch
-
                 playlistRepository.unfavoritePlaylist(userId, playlistId)
-                _savedPlaylists.value = _savedPlaylists.value.filter { it.id != playlistId }
-                _favoritePlaylistIds.value = _favoritePlaylistIds.value - playlistId
+                _savedPlaylists.update { current -> current.filterNot { it.id == playlistId } }
+                _favoritePlaylistIds.update { current -> current - playlistId }
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
-                // Silent failure
             }
         }
     }
 
-
     @Suppress("UNUSED_PARAMETER")
     fun openPlaylist(playlist: Playlist) {
-        // Intentionally empty. See note above.
     }
 }

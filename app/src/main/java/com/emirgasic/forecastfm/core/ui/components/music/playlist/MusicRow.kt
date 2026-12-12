@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -87,7 +88,8 @@ fun MusicRow(
                         model = image,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize(),
+                        error = painterResource(R.drawable.disc_album)
                     )
                 }
             }
@@ -117,7 +119,8 @@ fun MusicRow(
                 Text(
                     text = formatDuration(duration),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = forecastColors.body.copy(alpha = 0.78f)
+                    color = forecastColors.body.copy(alpha = 0.78f),
+                    maxLines = 1
                 )
             }
         }

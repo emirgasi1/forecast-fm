@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -123,11 +125,13 @@ fun FeedPostCard(
     playlist: String,
     caption: String,
     likes: String,
+    comments: String? = null,
     outfitTitle: String? = null,
     isLiked: Boolean = false,
     isSaved: Boolean = false,
     modifier: Modifier = Modifier,
     onLikeClick: () -> Unit = {},
+    onCommentClick: () -> Unit = {},
     onSaveClick: () -> Unit = {}
 ) {
     val forecastColors = LocalForecastColors.current
@@ -289,31 +293,63 @@ fun FeedPostCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = onLikeClick
-                        )
-                        .padding(vertical = 2.dp)
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Icon(
-                        painter = if (isLiked) {
-                            painterResource(R.drawable.ic_nav_feed_solid)
-                        } else {
-                            painterResource(R.drawable.ic_nav_feed_outline)
-                        },
-                        contentDescription = "Like",
-                        tint = if (isLiked) forecastColors.error else forecastColors.title,
-                        modifier = Modifier.size(26.dp)
-                    )
-                    Text(
-                        text = likes,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = forecastColors.title,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = onLikeClick
+                            )
+                            .padding(vertical = 2.dp)
+                    ) {
+                        Icon(
+                            painter = if (isLiked) {
+                                painterResource(R.drawable.ic_nav_feed_solid)
+                            } else {
+                                painterResource(R.drawable.ic_nav_feed_outline)
+                            },
+                            contentDescription = "Like",
+                            tint = if (isLiked) forecastColors.error else forecastColors.title,
+                            modifier = Modifier.size(26.dp)
+                        )
+                        Text(
+                            text = likes,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = forecastColors.title,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = onCommentClick
+                            )
+                            .padding(vertical = 2.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.ChatBubbleOutline,
+                            contentDescription = "Comments",
+                            tint = forecastColors.title,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        if (!comments.isNullOrBlank()) {
+                            Text(
+                                text = comments,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = forecastColors.title,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
                 }
 
                 Icon(
