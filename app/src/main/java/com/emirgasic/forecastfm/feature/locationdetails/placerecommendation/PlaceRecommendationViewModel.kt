@@ -1,7 +1,10 @@
 package com.emirgasic.forecastfm.feature.locationdetails.placerecommendation
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.emirgasic.forecastfm.core.onboarding.OnboardingPreferences
+import com.emirgasic.forecastfm.core.onboarding.OnboardingPreferencesSnapshot
 import com.emirgasic.forecastfm.data.model.Place
 import com.emirgasic.forecastfm.data.repository.PlaceRepository
 import kotlinx.coroutines.CancellationException
@@ -12,42 +15,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-private val ACTIVITY_CATEGORIES = setOf(
-    "park", "garden", "viewpoint", "attraction", "sports_centre", "playground"
-)
-private val CULTURE_CATEGORIES = setOf(
-    "museum", "gallery", "theatre", "arts_centre", "library", "place_of_worship"
-)
-private val NIGHTLIFE_CATEGORIES = setOf(
-    "bar", "pub", "nightclub", "casino"
-)
-private val SHOP_CATEGORIES = setOf(
-    "shop", "supermarket", "marketplace", "clothes", "bakery"
-)
-private val RESTAURANT_CATEGORIES = setOf(
-    "restaurant", "fast_food"
-)
-private val CAFE_CATEGORIES = setOf(
-    "cafe", "internet_cafe"
-)
-private val OUTDOOR_CATEGORIES = setOf(
-    "park", "garden", "viewpoint", "attraction", "camp_site", "picnic_site", "playground"
-)
-private val ADULT_ONLY_CATEGORIES = setOf(
-    "nightclub", "casino", "bar", "pub"
-)
-private val CLUB_OR_CASINO_CATEGORIES = setOf(
-    "nightclub", "casino"
-)
-private val KID_UNFRIENDLY_CATEGORIES = setOf(
-    "playground", "kindergarten"
-)
-private val COLLEAGUE_FRIENDLY_CATEGORIES = setOf(
-    "cafe", "restaurant", "fast_food", "bar", "pub"
-)
+private const val TAG = "PlaceRecDebug"
 
 class PlaceRecommendationViewModel(
-    private val placeRepository: PlaceRepository
+    private val placeRepository: PlaceRepository,
+    private val onboardingPreferences: OnboardingPreferences? = null
 ) : ViewModel() {
 
     private val _allPlaces = MutableStateFlow<List<Place>>(emptyList())
@@ -67,11 +39,18 @@ class PlaceRecommendationViewModel(
     private val _selectedAgeGroup = MutableStateFlow("")
     val selectedAgeGroup: StateFlow<String> = _selectedAgeGroup.asStateFlow()
 
+    private val _hasAppliedSavedPreferences = MutableStateFlow(false)
+    val hasAppliedSavedPreferences: StateFlow<Boolean> = _hasAppliedSavedPreferences.asStateFlow()
+
+    private val _activePreferenceSummary = MutableStateFlow<String?>(null)
+    val activePreferenceSummary: StateFlow<String?> = _activePreferenceSummary.asStateFlow()
+
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
     private var loadedVenueId: String? = null
     private var loadJob: Job? = null
+    private var savedSnapshot: OnboardingPreferencesSnapshot? = null
 
     fun loadForVenue(venueId: String, filterByVenue: Boolean = false) {
         if (loadedVenueId == venueId && _allPlaces.value.isNotEmpty()) return
@@ -81,16 +60,34 @@ class PlaceRecommendationViewModel(
         loadJob = viewModelScope.launch {
             _isLoading.value = true
             try {
-                val allLocalPlaces = placeRepository.getLocalPlaces().first()
-                _allPlaces.value = if (filterByVenue && venueId.isNotBlank()) {
-                    allLocalPlaces.filter { it.venueId == venueId }
-                } else {
-                    allLocalPlaces
+                val snapshot = try {
+                    onboardingPreferences?.readSnapshot()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.d(TAG, "readSnapshot() error: ${e.message}")
+                    null
                 }
-                filterRecommendations()
+
+                savedSnapshot = snapshot
+                _hasAppliedSavedPreferences.value = snapshot?.onboardingCompleted == true
+                _activePreferenceSummary.value = buildSummary(snapshot)
+
+                val localPlaces = placeRepository.getLocalPlaces().first()
+                val scoped = if (filterByVenue && venueId.isNotBlank()) {
+                    val matched = localPlaces.filter { it.venueId == venueId }
+                    Log.d(TAG, "Filtering by venueId='$venueId': matched=${matched.size}/${localPlaces.size}")
+                    matched.ifEmpty { localPlaces }
+                } else {
+                    localPlaces
+                }
+
+                _allPlaces.value = scoped
+                recompute()
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Log.d(TAG, "loadForVenue error: ${e.message}")
                 _recommendations.value = emptyList()
             } finally {
                 _isLoading.value = false
@@ -98,44 +95,37 @@ class PlaceRecommendationViewModel(
         }
     }
 
+    fun applySavedPreferences() {
+        val snapshot = savedSnapshot ?: return
+        _hasAppliedSavedPreferences.value = snapshot.onboardingCompleted
+        _activePreferenceSummary.value = buildSummary(snapshot)
+        resetFilters()
+    }
+
+    fun reasonFor(placeId: String): String = PlaceRecommendationRanker.reasonForPlace(placeId)
+
     fun selectCategory(category: String) {
-        val normalized = if (category.equals("All", ignoreCase = true)) "" else category
-        _selectedCategory.value = if (_selectedCategory.value.equals(normalized, ignoreCase = true)) {
-            ""
-        } else {
-            normalized
-        }
-        filterRecommendations()
+        val norm = if (category.equals("All", ignoreCase = true)) "" else category
+        _selectedCategory.value = if (_selectedCategory.value.equals(norm, ignoreCase = true)) "" else norm
+        recompute()
     }
 
     fun selectCompanion(companion: String) {
-        val normalized = if (companion.equals("Any", ignoreCase = true)) "" else companion
-        _selectedCompanion.value = if (_selectedCompanion.value.equals(normalized, ignoreCase = true)) {
-            ""
-        } else {
-            normalized
-        }
-        filterRecommendations()
+        val norm = if (companion.equals("Any", ignoreCase = true)) "" else companion
+        _selectedCompanion.value = if (_selectedCompanion.value.equals(norm, ignoreCase = true)) "" else norm
+        recompute()
     }
 
     fun selectWeather(weather: String) {
-        val normalized = if (weather.equals("Any", ignoreCase = true)) "" else weather
-        _selectedWeather.value = if (_selectedWeather.value.equals(normalized, ignoreCase = true)) {
-            ""
-        } else {
-            normalized
-        }
-        filterRecommendations()
+        val norm = if (weather.equals("Any", ignoreCase = true)) "" else weather
+        _selectedWeather.value = if (_selectedWeather.value.equals(norm, ignoreCase = true)) "" else norm
+        recompute()
     }
 
     fun selectAgeGroup(ageGroup: String) {
-        val normalized = if (ageGroup.equals("All Ages", ignoreCase = true)) "" else ageGroup
-        _selectedAgeGroup.value = if (_selectedAgeGroup.value.equals(normalized, ignoreCase = true)) {
-            ""
-        } else {
-            normalized
-        }
-        filterRecommendations()
+        val norm = if (ageGroup.equals("All Ages", ignoreCase = true)) "" else ageGroup
+        _selectedAgeGroup.value = if (_selectedAgeGroup.value.equals(norm, ignoreCase = true)) "" else norm
+        recompute()
     }
 
     fun resetFilters() {
@@ -143,51 +133,35 @@ class PlaceRecommendationViewModel(
         _selectedCompanion.value = ""
         _selectedWeather.value = ""
         _selectedAgeGroup.value = ""
-        filterRecommendations()
+        recompute()
     }
 
-    private fun filterRecommendations() {
-        val category = _selectedCategory.value.lowercase()
-        val companion = _selectedCompanion.value.lowercase()
-        val weather = _selectedWeather.value.lowercase()
-        val ageGroup = _selectedAgeGroup.value.lowercase()
-
-        _recommendations.value = _allPlaces.value.filter { place ->
-            val cat = place.category.lowercase()
-
-            val categoryMatches = when {
-                category.isEmpty() -> true
-                category == "activity" -> cat in ACTIVITY_CATEGORIES
-                category == "culture" -> cat in CULTURE_CATEGORIES
-                category == "nightlife" -> cat in NIGHTLIFE_CATEGORIES
-                category == "shop" -> cat in SHOP_CATEGORIES
-                category == "restaurant" -> cat in RESTAURANT_CATEGORIES
-                category == "cafe" -> cat in CAFE_CATEGORIES
-                else -> cat.contains(category)
-            }
-
-            val companionMatches = when (companion) {
-                "", "alone", "friends" -> true
-                "family" -> cat !in ADULT_ONLY_CATEGORIES
-                "partner" -> cat !in KID_UNFRIENDLY_CATEGORIES
-                "colleagues" -> cat in COLLEAGUE_FRIENDLY_CATEGORIES
-                else -> true
-            }
-
-            val weatherMatches = when (weather) {
-                "", "sunny", "clear", "cloudy" -> true
-                "rainy", "snowy" -> cat !in OUTDOOR_CATEGORIES
-                else -> true
-            }
-
-            val ageGroupMatches = when (ageGroup) {
-                "", "adults" -> true
-                "teens", "young adults", "seniors" -> cat !in CLUB_OR_CASINO_CATEGORIES
-                "all ages" -> cat !in ADULT_ONLY_CATEGORIES
-                else -> true
-            }
-
-            categoryMatches && companionMatches && weatherMatches && ageGroupMatches
+    private fun buildSummary(snapshot: OnboardingPreferencesSnapshot?): String? {
+        if (snapshot == null || !snapshot.onboardingCompleted) return null
+        val items = buildList {
+            snapshot.placeCategories.firstOrNull()?.takeIf { it.isNotBlank() }?.let { add(it) }
+            snapshot.moods.firstOrNull()?.takeIf { it.isNotBlank() }?.let { add(it) }
+            snapshot.musicGenres.firstOrNull()?.takeIf { it.isNotBlank() }?.let { add(it) }
         }
+        return if (items.isEmpty()) "Personalized ranking active" else items.joinToString(" · ")
+    }
+
+    private fun recompute() {
+        val result: RankedPlaceResult = PlaceRecommendationRanker.rank(
+            allPlaces = _allPlaces.value,
+            snapshot = savedSnapshot,
+            category = _selectedCategory.value,
+            companion = _selectedCompanion.value,
+            weather = _selectedWeather.value,
+            ageGroup = _selectedAgeGroup.value
+        )
+        _recommendations.value = result.places
+        Log.d(
+            TAG,
+            "ranked=${result.places.size}/${_allPlaces.value.size}, " +
+                    "filters=[cat='${_selectedCategory.value}', comp='${_selectedCompanion.value}', " +
+                    "weather='${_selectedWeather.value}', age='${_selectedAgeGroup.value}'], " +
+                    "top3=${result.places.take(3).map { "${it.name}(${it.category})" }}"
+        )
     }
 }

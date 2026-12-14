@@ -4,7 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.emirgasic.forecastfm.core.datastore.TokenManager
 import com.emirgasic.forecastfm.core.navigation.Routes
+import com.emirgasic.forecastfm.core.onboarding.OnboardingPreferences
 import com.emirgasic.forecastfm.data.model.SettingsOption
+import com.emirgasic.forecastfm.data.repository.UserPreferencesRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -15,7 +17,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class SettingsViewModel(
-    private val tokenManager: TokenManager
+    private val tokenManager: TokenManager,
+    private val onboardingPreferences: OnboardingPreferences? = null,
+    private val preferencesRepository: UserPreferencesRepository = UserPreferencesRepository()
 ) : ViewModel() {
 
     private val _accountOptions = MutableStateFlow(
@@ -90,6 +94,14 @@ class SettingsViewModel(
         viewModelScope.launch {
             try {
                 if (tokenManager.switchToAccount(userId)) {
+                    if (onboardingPreferences != null) {
+                        runCatching {
+                            preferencesRepository.hydrateLocalPreferences(
+                                userId = userId,
+                                onboardingPreferences = onboardingPreferences
+                            )
+                        }
+                    }
                     onSwitched()
                 }
             } catch (e: CancellationException) {
@@ -103,10 +115,13 @@ class SettingsViewModel(
         viewModelScope.launch {
             try {
                 tokenManager.clearTokens()
+                onboardingPreferences?.clear()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
             }
         }
     }
+
+
 }

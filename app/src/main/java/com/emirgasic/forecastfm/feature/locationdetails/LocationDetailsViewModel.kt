@@ -1,5 +1,6 @@
 package com.emirgasic.forecastfm.feature.locationdetails
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.emirgasic.forecastfm.data.model.LocationDetailsUi
@@ -16,6 +17,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+
+private const val TAG = "PlaceRecDebug"
 
 class LocationDetailsViewModel(
     private val locationRepository: LocationRepository,
@@ -44,6 +47,7 @@ class LocationDetailsViewModel(
 
     fun loadLocation(locationId: String) {
         if (locationId.isBlank()) {
+            Log.d(TAG, "LocationDetailsViewModel.loadLocation: blank locationId")
             _errorMessage.value = "Invalid location"
             return
         }
@@ -57,9 +61,12 @@ class LocationDetailsViewModel(
                 val locations = locationRepository.getLocalLocations().first()
                 val location = locations.firstOrNull { it.id == locationId }
                 if (location == null) {
+                    Log.d(TAG, "LocationDetailsViewModel: location not found for id='$locationId' among ${locations.size} locations")
                     _errorMessage.value = "Location not found"
                     return@launch
                 }
+
+                Log.d(TAG, "LocationDetailsViewModel: found location id='${location.id}', name='${location.name}'")
 
                 val weatherData = weatherRepository.getWeather(
                     location = location.name,
@@ -84,7 +91,13 @@ class LocationDetailsViewModel(
                 }
 
                 val localPlaces = placeRepository.getLocalPlaces().first()
-                _placesCount.value = localPlaces.count { it.venueId == location.id }
+                val matchingPlacesCount = localPlaces.count { it.venueId == location.id }
+                _placesCount.value = matchingPlacesCount
+                Log.d(
+                    TAG,
+                    "LocationDetailsViewModel: matchingPlacesCount=$matchingPlacesCount/${localPlaces.size} " +
+                            "for location.id='${location.id}', weather='${weatherData.weather.condition}'"
+                )
 
                 _locationDetails.value = LocationDetailsUi(
                     location = location,
@@ -94,6 +107,7 @@ class LocationDetailsViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                Log.d(TAG, "LocationDetailsViewModel error: ${e.message}", e)
                 _errorMessage.value = e.message ?: "Failed to load location details"
             } finally {
                 _isLoading.value = false

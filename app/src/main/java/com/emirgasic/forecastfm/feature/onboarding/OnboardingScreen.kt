@@ -35,6 +35,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import com.emirgasic.forecastfm.core.datastore.TokenManager
 import com.emirgasic.forecastfm.core.onboarding.OnboardingPreferences
 import com.emirgasic.forecastfm.core.ui.components.onboarding.OnboardingProgressBar
 import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
@@ -47,8 +48,12 @@ fun OnboardingScreen(
     viewModel: OnboardingViewModel = viewModel(
         factory = object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                val appContext = navController.context.applicationContext
                 @Suppress("UNCHECKED_CAST")
-                return OnboardingViewModel(OnboardingPreferences(navController.context)) as T
+                return OnboardingViewModel(
+                    prefs = OnboardingPreferences(appContext),
+                    tokenManager = TokenManager(appContext)
+                ) as T
             }
         }
     )

@@ -1,5 +1,6 @@
 package com.emirgasic.forecastfm.feature.locationdetails.placerecommendation
 
+import android.util.Log
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,13 +43,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.emirgasic.forecastfm.core.navigation.Routes
+import com.emirgasic.forecastfm.core.onboarding.OnboardingPreferences
 import com.emirgasic.forecastfm.core.ui.components.common.LoadingScreen
 import com.emirgasic.forecastfm.core.ui.components.locationdetails.locationrecommendation.AgeGroupSelector
 import com.emirgasic.forecastfm.core.ui.components.locationdetails.locationrecommendation.CompanionSelector
@@ -56,6 +61,8 @@ import com.emirgasic.forecastfm.core.ui.components.locationdetails.locationrecom
 import com.emirgasic.forecastfm.core.ui.components.locationdetails.locationrecommendation.WeatherSelector
 import com.emirgasic.forecastfm.di.ServiceLocator
 import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
+
+private const val SCREEN_TAG = "PlaceRecDebug"
 
 private val DEFAULT_CATEGORIES = listOf(
     "All", "Cafe", "Restaurant", "Shop", "Activity", "Nightlife", "Culture"
@@ -79,14 +86,18 @@ fun PlaceRecommendationScreen(
     viewModel: PlaceRecommendationViewModel = viewModel(
         factory = object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                val appContext = navController.context.applicationContext
+                Log.d(SCREEN_TAG, "Creating PlaceRecommendationViewModel with OnboardingPreferences")
                 @Suppress("UNCHECKED_CAST")
                 return PlaceRecommendationViewModel(
-                    placeRepository = ServiceLocator.providePlaceRepository()
+                    placeRepository = ServiceLocator.providePlaceRepository(),
+                    onboardingPreferences = OnboardingPreferences(appContext)
                 ) as T
             }
         }
     )
 ) {
+    val context = LocalContext.current
     val forecastColors = LocalForecastColors.current
 
     val recommendations by viewModel.recommendations.collectAsState()
@@ -94,6 +105,8 @@ fun PlaceRecommendationScreen(
     val selectedCompanion by viewModel.selectedCompanion.collectAsState()
     val selectedWeather by viewModel.selectedWeather.collectAsState()
     val selectedAgeGroup by viewModel.selectedAgeGroup.collectAsState()
+    val hasAppliedSavedPreferences by viewModel.hasAppliedSavedPreferences.collectAsState()
+    val activePreferenceSummary by viewModel.activePreferenceSummary.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
 
     var showFilterSheet by remember { mutableStateOf(false) }
@@ -111,9 +124,12 @@ fun PlaceRecommendationScreen(
         count
     }
 
-    LaunchedEffect(venueId) {
+    LaunchedEffect(venueId, context) {
+        Log.d(SCREEN_TAG, "LaunchedEffect triggered with venueId=$venueId, filterByVenue=true")
         if (!venueId.isNullOrBlank()) {
-            viewModel.loadForVenue(venueId)
+            viewModel.loadForVenue(venueId, filterByVenue = true)
+        } else {
+            Log.d(SCREEN_TAG, "venueId is null or blank; loadForVenue NOT called")
         }
     }
 
@@ -133,7 +149,6 @@ fun PlaceRecommendationScreen(
             }
         } else {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Compact top header + filter trigger
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -148,9 +163,15 @@ fun PlaceRecommendationScreen(
                             color = forecastColors.title
                         )
                         Text(
-                            text = "${recommendations.size} recommendations",
+                            text = if (hasAppliedSavedPreferences && !activePreferenceSummary.isNullOrBlank()) {
+                                "${recommendations.size} matches · $activePreferenceSummary"
+                            } else {
+                                "${recommendations.size} recommendations"
+                            },
                             style = MaterialTheme.typography.bodyMedium,
-                            color = forecastColors.muted
+                            color = forecastColors.muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
@@ -181,7 +202,6 @@ fun PlaceRecommendationScreen(
                     }
                 }
 
-                // Single primary filter strip kept visible for quick browsing
                 PlaceCategorySelector(
                     categories = DEFAULT_CATEGORIES,
                     selectedCategory = selectedCategory,
@@ -213,19 +233,25 @@ fun PlaceRecommendationScreen(
                             color = forecastColors.muted
                         )
                         Spacer(modifier = Modifier.height(14.dp))
-                        OutlinedButton(
-                            onClick = {
-                                viewModel.selectCategory("All")
-                                viewModel.selectCompanion("Any")
-                                viewModel.selectWeather("Any")
-                                viewModel.selectAgeGroup("All Ages")
-                            },
-                            border = BorderStroke(1.dp, forecastColors.border)
-                        ) {
-                            Text(
-                                text = "Reset filters",
-                                color = forecastColors.primary
-                            )
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedButton(
+                                onClick = { viewModel.resetFilters() },
+                                border = BorderStroke(1.dp, forecastColors.border)
+                            ) {
+                                Text(
+                                    text = "Reset filters",
+                                    color = forecastColors.primary
+                                )
+                            }
+                            Button(
+                                onClick = { viewModel.applySavedPreferences() },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = forecastColors.primary,
+                                    contentColor = Color.White
+                                )
+                            ) {
+                                Text(text = "Use my preferences")
+                            }
                         }
                     }
                 } else {
@@ -243,10 +269,11 @@ fun PlaceRecommendationScreen(
                             items = recommendations,
                             key = { it.id }
                         ) { place ->
+                            val reason = viewModel.reasonFor(place.id)
                             PlaceRecommendationCard(
                                 name = place.name,
                                 category = place.category,
-                                location = "Sarajevo",
+                                location = if (reason.isNotBlank()) "Sarajevo · $reason" else "Sarajevo",
                                 description = place.description ?: "No description available",
                                 imageUrl = place.imageUrl,
                                 rating = 4.5,
@@ -273,11 +300,24 @@ fun PlaceRecommendationScreen(
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Text(
-                        text = "Refine recommendations",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = forecastColors.title
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Refine recommendations",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = forecastColors.title
+                        )
+                        TextButton(onClick = { viewModel.applySavedPreferences() }) {
+                            Text(
+                                text = "My preferences",
+                                color = forecastColors.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(

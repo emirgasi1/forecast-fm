@@ -31,12 +31,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,10 +51,12 @@ import coil3.compose.AsyncImage
 import com.emirgasic.forecastfm.R
 import com.emirgasic.forecastfm.core.datastore.TokenManager
 import com.emirgasic.forecastfm.core.navigation.Routes
+import com.emirgasic.forecastfm.core.onboarding.OnboardingPreferences
 import com.emirgasic.forecastfm.core.security.AdminConfig
 import com.emirgasic.forecastfm.core.ui.components.settings.SettingsOptionCard
 import com.emirgasic.forecastfm.core.ui.components.settings.SettingsSection
 import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
+import kotlinx.coroutines.launch
 
 data class SavedAccountItem(
     val userId: String,
@@ -66,20 +70,30 @@ fun SettingsScreen(
     navController: NavController,
     tokenManager: TokenManager,
     modifier: Modifier = Modifier,
-    savedAccounts: List<SavedAccountItem> = emptyList(),
+    savedAccounts: List<SavedAccountItem>? = null,
     onSwitchAccount: (SavedAccountItem) -> Unit = {},
     viewModel: SettingsViewModel = viewModel(
         factory = object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                val appContext = navController.context.applicationContext
                 @Suppress("UNCHECKED_CAST")
-                return SettingsViewModel(tokenManager) as T
+                return SettingsViewModel(
+                    tokenManager = tokenManager,
+                    onboardingPreferences = OnboardingPreferences(appContext)
+                ) as T
             }
         }
     )
 ) {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val onboardingPrefs = remember(context) { OnboardingPreferences(context.applicationContext) }
+
     val accountOptions by viewModel.accountOptions.collectAsState()
     val preferenceOptions by viewModel.preferenceOptions.collectAsState()
     val aboutOptions by viewModel.aboutOptions.collectAsState()
+    val viewModelSavedAccounts by viewModel.savedAccounts.collectAsState()
+    val accountsToDisplay = savedAccounts ?: viewModelSavedAccounts
 
     var showAdminPin by remember { mutableStateOf(false) }
     var showSwitchAccountDialog by remember { mutableStateOf(false) }
@@ -228,14 +242,14 @@ fun SettingsScreen(
                 },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (savedAccounts.isEmpty()) {
+                        if (accountsToDisplay.isEmpty()) {
                             Text(
                                 text = "No other saved accounts yet. Sign in to another account to add it here.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = forecastColors.muted
                             )
                         } else {
-                            savedAccounts.forEach { account ->
+                            accountsToDisplay.forEach { account ->
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
                                     color = forecastColors.surface,
@@ -245,9 +259,18 @@ fun SettingsScreen(
                                         .clickable {
                                             showSwitchAccountDialog = false
                                             onSwitchAccount(account)
-                                            navController.navigate(Routes.Main) {
-                                                popUpTo(Routes.Main) { inclusive = true }
-                                                launchSingleTop = true
+                                            viewModel.switchAccount(account.userId) {
+                                                coroutineScope.launch {
+                                                    val targetRoute = if (onboardingPrefs.isCompleted()) {
+                                                        Routes.Main
+                                                    } else {
+                                                        Routes.Onboarding
+                                                    }
+                                                    navController.navigate(targetRoute) {
+                                                        popUpTo(Routes.Main) { inclusive = true }
+                                                        launchSingleTop = true
+                                                    }
+                                                }
                                             }
                                         }
                                 ) {

@@ -24,11 +24,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -39,11 +42,13 @@ import androidx.navigation.NavController
 import com.emirgasic.forecastfm.R
 import com.emirgasic.forecastfm.core.datastore.TokenManager
 import com.emirgasic.forecastfm.core.navigation.Routes
+import com.emirgasic.forecastfm.core.onboarding.OnboardingPreferences
 import com.emirgasic.forecastfm.core.ui.components.auth.AuthButton
 import com.emirgasic.forecastfm.core.ui.components.auth.EmailField
 import com.emirgasic.forecastfm.core.ui.components.auth.PasswordField
 import com.emirgasic.forecastfm.data.repository.AuthRepository
 import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
+import kotlinx.coroutines.launch
 
 @Composable
 fun LoginScreen(
@@ -51,6 +56,10 @@ fun LoginScreen(
     tokenManager: TokenManager,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val onboardingPrefs = remember(context) { OnboardingPreferences(context.applicationContext) }
+
     val forecastColors = LocalForecastColors.current
     val useWhiteLogo = forecastColors.background.luminance() < 0.25f
 
@@ -61,9 +70,17 @@ fun LoginScreen(
                 return LoginViewModel(
                     tokenManager = tokenManager,
                     authRepository = AuthRepository(),
+                    onboardingPreferences = onboardingPrefs,
                     onLoginSuccess = {
-                        navController.navigate(Routes.Main) {
-                            popUpTo(Routes.Login) { inclusive = true }
+                        coroutineScope.launch {
+                            val destination = if (onboardingPrefs.isCompleted()) {
+                                Routes.Main
+                            } else {
+                                Routes.Onboarding
+                            }
+                            navController.navigate(destination) {
+                                popUpTo(Routes.Login) { inclusive = true }
+                            }
                         }
                     }
                 ) as T

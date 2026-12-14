@@ -25,6 +25,7 @@ import com.emirgasic.forecastfm.core.navigation.Routes
 import com.emirgasic.forecastfm.core.onboarding.OnboardingPreferences
 import com.emirgasic.forecastfm.core.theme.AppTheme
 import com.emirgasic.forecastfm.core.theme.ThemeManager
+import com.emirgasic.forecastfm.data.repository.UserPreferencesRepository
 import com.emirgasic.forecastfm.feature.splash.SplashScreen
 import com.emirgasic.forecastfm.ui.theme.ForecastfmTheme
 import com.emirgasic.forecastfm.ui.theme.colorSchemeFor
@@ -85,6 +86,17 @@ fun ForecastFMApp(tokenManager: TokenManager) {
         val minimumSplash = async { delay(2000) }
 
         isLoggedIn = tokenManager.isLoggedIn().first()
+        if (isLoggedIn) {
+            val activeUserId = tokenManager.getUserId().first()
+            if (!activeUserId.isNullOrBlank()) {
+                runCatching {
+                    UserPreferencesRepository().hydrateLocalPreferences(
+                        userId = activeUserId,
+                        onboardingPreferences = onboardingPrefs
+                    )
+                }
+            }
+        }
         hasCompletedOnboarding = onboardingPrefs.isCompleted()
 
         minimumSplash.await()

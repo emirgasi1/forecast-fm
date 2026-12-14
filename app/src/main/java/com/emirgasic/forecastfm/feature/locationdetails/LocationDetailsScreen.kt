@@ -1,5 +1,6 @@
 package com.emirgasic.forecastfm.feature.locationdetails
 
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,6 +35,8 @@ import com.emirgasic.forecastfm.core.ui.components.locationdetails.PlaceDiscover
 import com.emirgasic.forecastfm.data.repository.OutfitRepository
 import com.emirgasic.forecastfm.di.ServiceLocator
 import com.emirgasic.forecastfm.ui.theme.LocalForecastColors
+
+private const val TAG = "PlaceRecDebug"
 
 @Composable
 fun LocationDetailsScreen(
@@ -175,7 +178,9 @@ fun LocationDetailsScreen(
                     outfit = outfits.firstOrNull()?.title ?: "No outfit",
                     placesCount = placesCount,
                     onChooseClick = {
-                        navController.navigate(Routes.placeRecommendationRoute(details.location.id))
+                        val targetRoute = Routes.placeRecommendationRoute(details.location.id)
+                        Log.d(TAG, "LocationDetailsScreen: navigating to '$targetRoute' for location='${details.location.name}'")
+                        navController.navigate(targetRoute)
                     }
                 )
             }

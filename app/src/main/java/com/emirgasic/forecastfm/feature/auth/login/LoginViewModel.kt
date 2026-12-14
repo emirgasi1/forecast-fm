@@ -4,8 +4,10 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.emirgasic.forecastfm.core.datastore.TokenManager
+import com.emirgasic.forecastfm.core.onboarding.OnboardingPreferences
 import com.emirgasic.forecastfm.data.repository.AuthRepository
 import com.emirgasic.forecastfm.data.repository.LoginResult
+import com.emirgasic.forecastfm.data.repository.UserPreferencesRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,9 +19,10 @@ import kotlinx.coroutines.launch
 class LoginViewModel(
     private val tokenManager: TokenManager,
     private val authRepository: AuthRepository,
-    private val onLoginSuccess: () -> Unit
+    private val onLoginSuccess: () -> Unit,
+    private val onboardingPreferences: OnboardingPreferences? = null,
+    private val preferencesRepository: UserPreferencesRepository = UserPreferencesRepository()
 ) : ViewModel() {
-
     private val _email = MutableStateFlow("")
     val email: StateFlow<String> = _email.asStateFlow()
 
@@ -70,8 +73,19 @@ class LoginViewModel(
                                 token = result.response.token,
                                 refreshToken = result.response.refreshToken,
                                 userId = result.response.user.id,
-                                email = result.response.user.email
+                                email = result.response.user.email,
+                                username = result.response.user.username,
+                                profileImageUrl = result.response.user.profileImageUrl.orEmpty()
                             )
+                        }
+
+                        if (onboardingPreferences != null) {
+                            runCatching {
+                                preferencesRepository.hydrateLocalPreferences(
+                                    userId = result.response.user.id,
+                                    onboardingPreferences = onboardingPreferences
+                                )
+                            }
                         }
 
                         _isLoading.value = false
