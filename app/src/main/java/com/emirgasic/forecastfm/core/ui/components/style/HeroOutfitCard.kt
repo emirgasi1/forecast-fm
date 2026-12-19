@@ -109,39 +109,52 @@ fun HeroOutfitCard(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = forecastColors.title,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-
-                    Text(
-                        text = "$likes likes",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = forecastColors.muted
-                    )
-                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = forecastColors.title,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
 
                 if (!storeName.isNullOrBlank()) {
-                    HorizontalDivider(
-                        color = forecastColors.border.copy(alpha = 0.5f),
-                        modifier = Modifier.padding(vertical = 4.dp)
-                    )
+                    // Likes sit directly on the divider border, aligned right above price
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp)
+                    ) {
+                        HorizontalDivider(
+                            color = forecastColors.border.copy(alpha = 0.5f),
+                            modifier = Modifier.align(Alignment.Center)
+                        )
+
+                        Surface(
+                            modifier = Modifier.align(Alignment.CenterEnd),
+                            shape = RoundedCornerShape(50),
+                            color = forecastColors.card,
+                            border = BorderStroke(1.dp, forecastColors.border.copy(alpha = 0.7f))
+                        ) {
+                            Text(
+                                text = "$likes likes",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = forecastColors.muted,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Bottom
                     ) {
-                        Column {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
                             Text(
                                 text = storeName,
                                 style = MaterialTheme.typography.titleSmall,
@@ -164,6 +177,13 @@ fun HeroOutfitCard(
                             )
                         }
                     }
+                } else {
+                    // Fallback when there is no store row so likes still show cleanly
+                    Text(
+                        text = "$likes likes",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = forecastColors.muted
+                    )
                 }
             }
         }

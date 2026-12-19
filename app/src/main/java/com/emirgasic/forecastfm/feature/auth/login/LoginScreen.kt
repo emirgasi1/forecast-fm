@@ -116,7 +116,7 @@ fun LoginScreen(
             )
 
             Column(
-                horizontalAlignment = Alignment.Start,
+                horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.width(320.dp)
             ) {
                 Text(

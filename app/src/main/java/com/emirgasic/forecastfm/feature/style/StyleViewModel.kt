@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.emirgasic.forecastfm.core.datastore.TokenManager
 import com.emirgasic.forecastfm.data.local.datastore.WeatherCacheManager
+import com.emirgasic.forecastfm.data.model.Outfit
 import com.emirgasic.forecastfm.data.model.Style
 import com.emirgasic.forecastfm.data.model.WeatherCondition
 import com.emirgasic.forecastfm.data.repository.OutfitRepository
@@ -41,10 +42,16 @@ class StyleViewModel(
 
     private val inFlightSaves = mutableSetOf<String>()
 
+    private var weatherFilteredOutfits: List<Outfit> = emptyList()
+
     init {
         savedOutfitRepository.getSavedOutfitIds()
             .onEach { ids ->
-                _savedOutfitIds.value = ids.toSet()
+                val idSet = ids.toSet()
+                _savedOutfitIds.value = idSet
+                if (_style.value != null) {
+                    applyUnsavedFilter(idSet)
+                }
             }
             .launchIn(viewModelScope)
     }
@@ -61,9 +68,12 @@ class StyleViewModel(
                 val condition = WeatherCondition.from(weatherData?.weather?.condition)
                 _currentCondition.value = condition
 
+                val savedIds = savedOutfitRepository.getSavedOutfitIds().first().toSet()
+                _savedOutfitIds.value = savedIds
+
                 val allOutfits = outfitRepository.getGroupedOutfits().values.flatten()
 
-                val filteredOutfits = if (condition.bucket == WeatherCondition.Bucket.ALL) {
+                weatherFilteredOutfits = if (condition.bucket == WeatherCondition.Bucket.ALL) {
                     allOutfits
                 } else {
                     val matches = allOutfits.filter {
@@ -72,7 +82,7 @@ class StyleViewModel(
                     matches.ifEmpty { allOutfits }
                 }
 
-                _style.value = Style(outfits = filteredOutfits)
+                applyUnsavedFilter(savedIds)
             } catch (e: Exception) {
                 Log.e("StyleViewModel", "Failed to load style", e)
                 _error.value = e.message
@@ -82,35 +92,30 @@ class StyleViewModel(
         }
     }
 
-    /**
-     * Used when swiping right on an outfit card: saves to favorites and increments
-     * likes once if not already saved or currently saving.
-     */
+    private fun applyUnsavedFilter(savedIds: Set<String>) {
+        _style.value = Style(
+            outfits = weatherFilteredOutfits.filterNot { it.id in savedIds }
+        )
+    }
+
+
     fun saveOutfitOnSwipeRight(outfitId: String) {
         if (outfitId in _savedOutfitIds.value || !inFlightSaves.add(outfitId)) {
             return
         }
 
-        _savedOutfitIds.value = _savedOutfitIds.value + outfitId
+        val updatedSavedIds = _savedOutfitIds.value + outfitId
+        _savedOutfitIds.value = updatedSavedIds
+
+        weatherFilteredOutfits = weatherFilteredOutfits.map { outfit ->
+            if (outfit.id == outfitId) outfit.copy(likes = outfit.likes + 1) else outfit
+        }
+        applyUnsavedFilter(updatedSavedIds)
 
         viewModelScope.launch {
             try {
                 val userId = tokenManager.getUserId().first() ?: return@launch
-
                 savedOutfitRepository.toggleSaveOutfit(outfitId, userId, isCurrentlySaved = false)
-
-                val currentOutfits = _style.value?.outfits
-                if (currentOutfits != null) {
-                    val updatedOutfits = currentOutfits.map { outfit ->
-                        if (outfit.id == outfitId) {
-                            outfit.copy(likes = outfit.likes + 1)
-                        } else {
-                            outfit
-                        }
-                    }
-                    _style.value = _style.value?.copy(outfits = updatedOutfits)
-                }
-
                 outfitRepository.likeOutfit(outfitId)
             } catch (e: Exception) {
                 Log.e("StyleViewModel", "Failed to save outfit $outfitId on right swipe", e)
@@ -131,19 +136,17 @@ class StyleViewModel(
                 savedOutfitRepository.toggleSaveOutfit(outfitId, userId, isSaved)
 
                 if (!isSaved) {
-                    _savedOutfitIds.value = _savedOutfitIds.value + outfitId
-                    val currentOutfits = _style.value?.outfits ?: return@launch
-                    val updatedOutfits = currentOutfits.map { outfit ->
-                        if (outfit.id == outfitId) {
-                            outfit.copy(likes = outfit.likes + 1)
-                        } else {
-                            outfit
-                        }
+                    val updatedSavedIds = _savedOutfitIds.value + outfitId
+                    _savedOutfitIds.value = updatedSavedIds
+                    weatherFilteredOutfits = weatherFilteredOutfits.map { outfit ->
+                        if (outfit.id == outfitId) outfit.copy(likes = outfit.likes + 1) else outfit
                     }
-                    _style.value = _style.value?.copy(outfits = updatedOutfits)
+                    applyUnsavedFilter(updatedSavedIds)
                     outfitRepository.likeOutfit(outfitId)
                 } else {
-                    _savedOutfitIds.value = _savedOutfitIds.value - outfitId
+                    val updatedSavedIds = _savedOutfitIds.value - outfitId
+                    _savedOutfitIds.value = updatedSavedIds
+                    applyUnsavedFilter(updatedSavedIds)
                 }
             } catch (e: Exception) {
                 Log.e("StyleViewModel", "Failed to toggle saved outfit $outfitId", e)

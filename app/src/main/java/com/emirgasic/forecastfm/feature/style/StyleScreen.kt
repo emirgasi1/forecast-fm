@@ -52,7 +52,6 @@ fun StyleScreen(
     val style by viewModel.style.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val error by viewModel.error.collectAsState()
-    val savedOutfitIds by viewModel.savedOutfitIds.collectAsState()
     val currentCondition by viewModel.currentCondition.collectAsState()
 
     val forecastColors = LocalForecastColors.current
@@ -241,11 +240,11 @@ fun StyleScreen(
                                                 currentIndex++
                                             },
                                             onSwipeRight = {
-                                                if (outfit.id !in savedOutfitIds) {
-                                                    viewModel.toggleSaveOutfit(outfit.id)
-                                                }
+                                                viewModel.saveOutfitOnSwipeRight(outfit.id)
                                                 topDragProgress = 0f
-                                                currentIndex++
+                                                if (currentIndex >= sortedOutfits.lastIndex) {
+                                                    currentIndex = (sortedOutfits.size - 1).coerceAtLeast(0)
+                                                }
                                             },
                                             onDragProgressChanged = { progress ->
                                                 topDragProgress = progress
