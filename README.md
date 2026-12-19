@@ -26,8 +26,58 @@ If you want to inspect the Kotlin/Compose codebase, run tests, or compile your o
 - A JDK supported by your Android Gradle Plugin / Gradle wrapper setup
 
 ### Build Commands (PowerShell)
-```powershell
-git clone [https://github.com/emirgasi1/forecast-fm.git](https://github.com/emirgasi1/forecast-fm.git)
+git clone https://github.com/emirgasi1/forecast-fm.git
 Set-Location forecast-fm
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 .\gradlew.bat clean assembleDebug
+
+The debug APK is generated at:
+`app\build\outputs\apk\debug\app-debug.apk`
+
+### Running Tests
+.\gradlew.bat testDebugUnitTest
+
+## Architecture & Stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| **UI & State** | Kotlin, Jetpack Compose, Material 3, MVVM |
+| **Maps** | MapLibre Compose, GeoJSON / OpenStreetMap venue data |
+| **Local Storage** | Room, DataStore |
+| **Networking & Auth** | Ktor client, JWT session/refresh handling |
+| **Backend & Media** | Ktor, Exposed, PostgreSQL, Backblaze B2 (presigned URLs) |
+
+## Repository Structure
+
+forecast-fm/
+├── app/
+│   └── src/
+│       ├── main/java/com/emirgasic/forecastfm/
+│       │   ├── core/        # Shared UI components, map helpers, theme
+│       │   ├── di/          # ServiceLocator & wiring
+│       │   ├── feature/     # Feed, style, map, music, comments, onboarding
+│       │   └── network/     # API clients & DTOs
+│       └── test/            # Unit & ViewModel tests
+├── gradle/
+├── build.gradle.kts
+├── settings.gradle.kts
+├── LICENSE
+└── README.md
+
+## Security & Configuration Notes
+
+- No API keys, signing keystores, Backblaze B2 credentials, or database connection strings are committed to Git history.
+- Machine-specific paths (`local.properties`, `.idea/`, build outputs, and logs) are excluded via `.gitignore`.
+- Secrets on the backend are injected via environment variables at runtime.
+
+## External Services & Data
+
+- **Weather & routing:** Open-Meteo / Visual Crossing weather integrations and OpenRouteService routing.
+- **Geographic data:** OpenStreetMap / GeoJSON datasets focused on Sarajevo.
+- **Media hosting:** Backblaze B2 object storage with time-limited presigned URLs.
+
+## Related & Getting Involved
+
+- **Backend service:** Companion Ktor/PostgreSQL API (`forecastfm-backend`).
+- **Bug reports & feedback:** Open an issue with your Android version, device model, reproduction steps, and logcat output if applicable.
+- **License:** Released under the [MIT License](LICENSE).
