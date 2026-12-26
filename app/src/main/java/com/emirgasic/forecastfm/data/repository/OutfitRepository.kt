@@ -7,7 +7,7 @@ import com.emirgasic.forecastfm.network.outfit.OutfitApi
 
 class OutfitRepository(
     private val outfitApi: OutfitApi = OutfitApi(),
-    private val cacheManager: OutfitCacheManager? = null // 👈 Added Cache Manager
+    private val cacheManager: OutfitCacheManager? = null
 ) {
 
     suspend fun getTrendingOutfits(): List<Outfit> {
@@ -15,12 +15,10 @@ class OutfitRepository(
             val responses = outfitApi.getTrendingOutfits()
             val outfits = responses.map { response -> response.toOutfit() }
 
-            // Save to DataStore
             cacheManager?.saveOutfits(outfits)
 
             outfits
         } catch (e: Exception) {
-            // Offline fallback
             val cached = cacheManager?.getCachedOutfits()
             if (!cached.isNullOrEmpty()) {
                 cached
@@ -35,17 +33,14 @@ class OutfitRepository(
             val responses = outfitApi.getOutfitsByWeather(weather)
             val outfits = responses.map { response -> response.toOutfit() }
 
-            // If we fetch weather-specific outfits, we can cache them too
-            // (Though caching all trending is usually enough)
 
             outfits
         } catch (e: Exception) {
-            // If offline, just filter the cached trending outfits by weather
             val cached = cacheManager?.getCachedOutfits()
             if (!cached.isNullOrEmpty()) {
                 cached.filter { it.weatherCondition.equals(weather, ignoreCase = true) }
             } else {
-                emptyList() // Return empty instead of crashing the UI
+                emptyList()
             }
         }
     }
@@ -54,7 +49,6 @@ class OutfitRepository(
         return try {
             outfitApi.getOutfitById(id).toOutfit()
         } catch (e: Exception) {
-            // Try to find it in the cache
             val cached = cacheManager?.getCachedOutfits()
             val cachedOutfit = cached?.firstOrNull { it.id == id }
 
