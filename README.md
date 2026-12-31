@@ -8,6 +8,12 @@
 - **Social layer:** Community posts, likes, comments, profiles, and saved collections backed by a Ktor, Exposed, and PostgreSQL API.
 - **Media delivery & offline persistence:** Backblaze B2 presigned image URLs paired with Room and DataStore for local caching and state.
 
+## Architecture & Database ER Diagram
+
+ForecastFM uses a local-first Android client (MVVM, Room, DataStore, ServiceLocator) paired with a Ktor backend (Exposed ORM v1, PostgreSQL on Aiven, JWT, Backblaze B2 object storage).
+
+![ForecastFM ER Diagram](docs/er-diagram.png)
+
 ## Download APK
 
 Want to install and test ForecastFM right away without setting up Android Studio or Gradle? The prebuilt APK connects to the live backend out of the box.
